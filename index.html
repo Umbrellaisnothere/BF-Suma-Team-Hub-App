@@ -122,6 +122,50 @@ label{display:grid;gap:4px;font-size:.82rem;font-weight:600;color:var(--muted);m
 .toast{position:fixed;left:16px;right:16px;bottom:16px;background:var(--crit-soft);color:var(--crit);border:1px solid var(--crit);padding:10px 14px;border-radius:8px;z-index:30;font-size:.88rem}
 .toast.ok{background:var(--accent-soft);color:var(--fg);border-color:var(--accent)}
 @media (prefers-reduced-motion:no-preference){.btn{transition:opacity .15s}.btn:hover{opacity:.9}}
+
+/* =====================================================================
+   CARDS AND TODAY SCREEN. The coloured edge on the left of a card shows
+   urgency: red = overdue, amber = due today. Change --crit / --warn above.
+   ===================================================================== */
+.btn{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.btn.small{min-height:36px;padding:6px 12px}
+select{min-height:36px}
+@media (pointer:coarse),(max-width:640px){.btn,.btn.small,select{min-height:44px}.btn.small{padding:8px 14px}}
+.item{position:relative;overflow:hidden;padding:14px 14px 14px 19px;gap:12px;border-radius:10px}
+.item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--line)}
+.item.overdue::before{background:var(--crit)}
+.item.today::before{background:var(--warn)}
+.item.overdue{border-color:color-mix(in srgb,var(--crit) 40%,var(--line))}
+.item.today{border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.item .head{flex-wrap:nowrap;align-items:flex-start}
+.item h3{font-size:1.08rem;line-height:1.25;overflow-wrap:anywhere}
+.due{flex:none;font-weight:700;font-size:.85rem;white-space:nowrap;padding-top:2px}
+.due.late{color:var(--crit)}.due.now{color:var(--warn)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tags .stage{font-size:.8rem;font-weight:600;color:var(--muted);margin-right:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts>*{flex:1 1 0;min-width:96px}
+.acts select{width:auto;flex:1.4 1 0;min-width:120px}
+@media (min-width:641px){.acts>*{flex:0 0 auto;min-width:120px}.acts select{flex:0 1 200px}.acts .btn.small{padding-inline:18px}}
+.acts.quick{padding-top:10px;border-top:1px solid color-mix(in srgb,var(--fg) 12%,transparent)}
+.group{display:grid;gap:10px;align-content:start}
+.gh{display:flex;align-items:center;gap:8px;font-size:1rem}
+.gh::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.gh.late::before{background:var(--crit)}.gh.now::before{background:var(--warn)}.gh.reorder::before{background:var(--accent)}
+.gh span{color:var(--muted);font-weight:600;font-size:.9rem;font-variant-numeric:tabular-nums}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:10px;padding:12px 14px}
+.banner .grow{min-width:min(100%,200px)}
+.todayhead h2{font-size:1.5rem;line-height:1.15}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{font-size:.85rem;font-weight:700;border-radius:99px;padding:3px 12px;background:var(--accent-soft)}
+.pill.late{background:var(--crit);color:var(--accent-fg)}.pill.now{background:var(--warn);color:var(--accent-fg)}
+.up{display:flex;width:100%;justify-content:space-between;gap:12px;align-items:center;text-align:left;min-height:48px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font:inherit;color:inherit;cursor:pointer}
+.up b{font-weight:600;overflow-wrap:anywhere}
+.up .meta{flex:none;text-align:right}
+.item .btn.ghost{background:var(--surface)}
+.btn.soft{background:var(--accent-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent)}
+@media (prefers-reduced-motion:no-preference){.btn,.up{transition:background-color .12s,border-color .12s}.up:hover{border-color:var(--accent)}}
+@media (max-width:640px){.toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
 </style>
 
 <div class="wrap">
@@ -266,22 +310,25 @@ function render(){
 function clientCard(c,quick){
   const wa=waLink(c.phone),od=isOverdue(c),td=isToday(c),n=od?daysLate(c):0,ro=reorderDue(c);
   const names=stageNames().includes(c.stage)?stageNames():[c.stage,...stageNames()];
+  const who=[c.platform||'',c.phone||'',c.owner&&c.owner!==state.uid?'owner: '+owner(c.owner):''].filter(Boolean).join(' · ');
+  const open=openProblems(c);
   return `<article class="item${od?' overdue':td?' today':''}">
-    <div class="head"><div class="grow"><h3>${esc(c.name)}</h3><div class="meta">${esc(c.platform||'')}${c.phone?' · '+esc(c.phone):''} · owner: ${esc(owner(c.owner))}</div></div>
-    <div class="row"><button class="btn ghost small" data-open="${esc(c.id)}">Open</button>${wa?`<a class="btn small" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></div>
-    <div class="chips">${od?`<span class="chip late">${n} day${n>1?'s':''} overdue</span>`:''}${td?'<span class="chip warn">Follow up today</span>':''}<span class="chip stage">${esc(c.stage)}</span>${c.referDoctor?'<span class="chip crit">Refer to doctor</span>':''}${ro.map(p=>`<span class="chip warn">Reorder ${esc(p.product)} by ${esc(fmtDate(p.due))}</span>`).join('')}${(c.categories||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>
-    ${c.nextFollowUp?`<div class="meta">Next follow-up: ${esc(fmtDate(c.nextFollowUp))}</div>`:''}
-    ${openProblems(c).length?`<div class="meta">Open concerns: ${esc(openProblems(c).map(p=>p.text).join('; '))}</div>`:''}
-    ${quick?`<div class="row"><button class="btn small" data-act="done" data-id="${esc(c.id)}">Done</button><button class="btn ghost small" data-act="tomorrow" data-id="${esc(c.id)}">Tomorrow</button><select data-qstage="${esc(c.id)}" aria-label="Change stage" style="width:auto">${opts(names,c.stage)}</select></div>`:''}
+    <div class="head"><div class="grow"><h3>${esc(c.name)}</h3><div class="meta">${esc(who)}</div></div>
+    ${od?`<div class="due late">${n} day${n>1?'s':''} late</div>`:td?'<div class="due now">Due today</div>':''}</div>
+    <div class="tags">${quick?'':`<span class="stage">${esc(c.stage)}</span>`}${c.referDoctor?'<span class="chip crit">Refer to doctor</span>':''}${quick?'':ro.map(p=>`<span class="chip warn">Reorder ${esc(p.product)} by ${esc(fmtDate(p.due))}</span>`).join('')}${(c.categories||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>
+    ${open.length?`<div class="meta">Open concerns: ${esc(open.map(p=>p.text).join('; '))}</div>`:''}
+    ${c.nextFollowUp&&!od&&!td?`<div class="meta">Next follow-up: ${esc(fmtDate(c.nextFollowUp))}</div>`:''}
+    <div class="acts">${wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="btn${wa?' ghost':''}" data-open="${esc(c.id)}">Open</button></div>
+    ${quick?`<div class="acts quick"><button class="btn soft small" data-act="done" data-id="${esc(c.id)}">Done</button><button class="btn ghost small" data-act="tomorrow" data-id="${esc(c.id)}">Tomorrow</button><select data-qstage="${esc(c.id)}" aria-label="Change stage">${opts(names,c.stage)}</select></div>`:''}
   </article>`;
 }
 function reorderCard(c,p){
   const late=p.due<todayISO(),wa=waLink(c.phone);
   return `<article class="item${late?' overdue':' today'}">
-    <div class="head"><div class="grow"><h3>${esc(c.name)}</h3><div class="meta">${esc(p.product)} · bought ${esc(fmtDate(p.date))} · lasts ${+p.days} days</div></div>
-    <div class="row"><button class="btn ghost small" data-open="${esc(c.id)}">Open</button>${wa?`<a class="btn small" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div></div>
-    <div class="chips"><span class="chip ${late?'late':'warn'}">${late?'Reorder overdue':'Reorder by '+esc(fmtDate(p.due))}</span></div>
-    <div class="row"><button class="btn small" data-act="reordered" data-id="${esc(c.id)}" data-pid="${esc(p.id)}">Reordered</button><button class="btn ghost small" data-act="rsnooze" data-id="${esc(c.id)}" data-pid="${esc(p.id)}">Remind in 7 days</button></div></article>`;
+    <div class="head"><div class="grow"><h3>${esc(c.name)}</h3><div class="meta">${esc(p.product)}, bought ${esc(fmtDate(p.date))}, lasts ${+p.days} days</div></div>
+    <div class="due ${late?'late':'now'}">${late?'Reorder overdue':'Reorder by '+esc(fmtDate(p.due))}</div></div>
+    <div class="acts">${wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="btn${wa?' ghost':''}" data-open="${esc(c.id)}">Open</button></div>
+    <div class="acts quick"><button class="btn soft small" data-act="reordered" data-id="${esc(c.id)}" data-pid="${esc(p.id)}">Reordered</button><button class="btn ghost small" data-act="rsnooze" data-id="${esc(c.id)}" data-pid="${esc(p.id)}">Remind in 7 days</button></div></article>`;
 }
 function bars(rows){const max=Math.max(1,...rows.map(r=>r[1]));return rows.map(([l,n])=>`<div class="bar"><span>${esc(l)}</span><i style="width:${Math.round(n/max*100)}%"></i><em>${n}</em></div>`).join('')}
 
@@ -300,17 +347,17 @@ function renderToday(){
   const ro=[];cs.forEach(c=>reorderDue(c).forEach(p=>ro.push({c,p})));ro.sort((a,b)=>a.p.due.localeCompare(b.p.due));
   const up=cs.filter(c=>live(c)&&c.nextFollowUp>t&&c.nextFollowUp<=addDays(t,7)).sort((a,b)=>a.nextFollowUp.localeCompare(b.nextFollowUp));
   const noPost=!state.posts.some(p=>p.owner===state.uid&&p.date===t);
-  const sec=(title,html,n)=>n?`<div class="panel"><h2>${title} (${n})</h2><div class="list">${html}</div></div>`:'';
+  const sec=(title,html,n,kind)=>n?`<div class="group"><h2 class="gh ${kind}">${title}<span>${n}</span></h2><div class="list">${html}</div></div>`:'';
   const todo=od.length+td.length+ro.length;
-  el.innerHTML=`<div><h2 style="font-size:1.2rem">${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</h2>
-    <div class="meta">${todo?`${todo} thing${todo>1?'s':''} to do${state.inbox.length?`, and ${state.inbox.length} message${state.inbox.length>1?'s':''} to confirm in the Inbox`:''}.`:'You are all caught up.'}</div></div>
-  ${state.inbox.length?`<div class="panel"><div class="row"><div class="grow"><b>${state.inbox.length} message${state.inbox.length>1?'s':''} waiting for you to confirm</b></div><button class="btn small" data-goto="inbox">Open Inbox</button></div></div>`:''}
-  ${sec('Overdue follow-ups',od.map(c=>clientCard(c,true)).join(''),od.length)}
-  ${sec('Follow up today',td.map(c=>clientCard(c,true)).join(''),td.length)}
-  ${sec('Reorders due',ro.map(x=>reorderCard(x.c,x.p)).join(''),ro.length)}
+  el.innerHTML=`<div class="todayhead"><h2>${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</h2>
+    ${todo?`<div class="pills">${od.length?`<span class="pill late">${od.length} overdue</span>`:''}${td.length?`<span class="pill now">${td.length} due today</span>`:''}${ro.length?`<span class="pill">${ro.length} reorder${ro.length>1?'s':''}</span>`:''}</div>`:'<div class="meta">You are all caught up.</div>'}</div>
+  ${state.inbox.length?`<div class="banner"><div class="grow"><b>${state.inbox.length} message${state.inbox.length>1?'s':''} waiting for you to confirm</b></div><button class="btn" data-goto="inbox">Open Inbox</button></div>`:''}
+  ${sec('Overdue follow-ups',od.map(c=>clientCard(c,true)).join(''),od.length,'late')}
+  ${sec('Follow up today',td.map(c=>clientCard(c,true)).join(''),td.length,'now')}
+  ${sec('Reorders due',ro.map(x=>reorderCard(x.c,x.p)).join(''),ro.length,'reorder')}
   ${!todo&&!state.inbox.length?`<div class="empty"><b>Nothing due today.</b><br>${cs.length?'New follow-ups and reorders will show up here by themselves.':'Add your first client, or share a chat link from the Inbox tab.'}</div>`:''}
-  ${noPost?`<div class="panel"><div class="row"><div class="grow">You have not logged a post today.</div><button class="btn ghost small" data-goto="posts">Log a post</button></div></div>`:''}
-  ${up.length?`<div class="panel"><h2>Coming up this week (${up.length})</h2><div class="list">${up.map(c=>`<div class="row" style="justify-content:space-between"><button class="btn ghost small" data-open="${esc(c.id)}">${esc(c.name)}</button><span class="meta">${esc(fmtDate(c.nextFollowUp))} · ${esc(c.stage)}</span></div>`).join('')}</div></div>`:''}`;
+  ${noPost?`<div class="banner"><div class="grow">You have not logged a post today.</div><button class="btn" data-goto="posts">Log a post</button></div>`:''}
+  ${up.length?`<div class="group"><h2 class="gh">Coming up this week<span>${up.length}</span></h2><div class="list">${up.map(c=>`<button class="up" data-open="${esc(c.id)}"><b>${esc(c.name)}</b><span class="meta">${esc(fmtDate(c.nextFollowUp))}, ${esc(c.stage)}</span></button>`).join('')}</div></div>`:''}`;
 }
 
 /* DASHBOARD: totals and charts. */
