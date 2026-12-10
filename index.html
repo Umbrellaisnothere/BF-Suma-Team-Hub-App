@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f7a52">
+<meta name="theme-color" content="#f6f8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1713" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BF Suma Hub">
@@ -121,7 +122,7 @@ label{display:grid;gap:4px;font-size:.82rem;font-weight:600;color:var(--muted);m
 .note{font-size:.82rem;color:var(--muted)}
 .toast{position:fixed;left:16px;right:16px;bottom:16px;background:var(--crit-soft);color:var(--crit);border:1px solid var(--crit);padding:10px 14px;border-radius:8px;z-index:30;font-size:.88rem}
 .toast.ok{background:var(--accent-soft);color:var(--fg);border-color:var(--accent)}
-@media (prefers-reduced-motion:no-preference){.btn{transition:opacity .15s}.btn:hover{opacity:.9}}
+@media (hover:hover) and (pointer:fine){.btn:hover{opacity:.9}}
 
 /* =====================================================================
    CARDS AND TODAY SCREEN. The coloured edge on the left of a card shows
@@ -164,8 +165,29 @@ select{min-height:36px}
 .up .meta{flex:none;text-align:right}
 .item .btn.ghost{background:var(--surface)}
 .btn.soft{background:var(--accent-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent)}
-@media (prefers-reduced-motion:no-preference){.btn,.up{transition:background-color .12s,border-color .12s}.up:hover{border-color:var(--accent)}}
+@media (prefers-reduced-motion:no-preference){.btn,.up,nav button{transition:transform .1s ease-out,background-color .12s,border-color .12s}}
+@media (hover:hover) and (pointer:fine){.up:hover{border-color:var(--accent)}}
 @media (max-width:640px){.toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
+
+/* =====================================================================
+   FEELS LIKE AN INSTALLED APP ON A PHONE: no grey tap flash, no tap delay,
+   no stuck hover, no zoom when typing, press feedback on every button.
+   ===================================================================== */
+html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,.btn,.up,nav button,select,label{touch-action:manipulation}
+button,.btn,.up,nav button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.btn:active{transform:scale(.97)}
+.up:active,nav button:active{background:var(--accent-soft)}
+.sheet{overscroll-behavior:contain}
+@media (pointer:coarse),(max-width:640px){input,textarea,select{font-size:16px}}
+
+/* Long names, stage names or notes must wrap inside the card, never push it wider than the screen. */
+main,section,.group,.list,.item,.panel{grid-template-columns:minmax(0,1fr)}
+.item .head,.item .grow,.acts>*{min-width:0}
+.acts>*{min-width:96px}
+.acts select{min-width:0;max-width:100%;text-overflow:ellipsis}
+.item .meta,.item h3,.chip{overflow-wrap:anywhere}
+.chip{max-width:100%}
 </style>
 
 <div class="wrap">
