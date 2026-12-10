@@ -1,4 +1,4 @@
-BF SUMA TEAM HUB - installable app (about 40 KB)
+BF SUMA TEAM HUB - installable app (about 90 KB)
 
 WHAT IS IN THIS FOLDER
   index.html            the whole app (open it in any text editor to read or change it)
@@ -25,5 +25,15 @@ HOW TO CHANGE THINGS
   (change bfsuma-v1 to bfsuma-v2).
 
 YOUR DATA
-  Data is saved in this browser on this device only. Use Settings > Download backup now and then.
-  Clearing browser data erases it, so keep a backup.
+  Data is saved on this device only. It is kept in two places inside the browser (localStorage and IndexedDB).
+  If the browser clears one of them, the other brings your records back automatically.
+  The app also asks the browser to protect the data from automatic clean-up.
+  Important: on iPhone, Safari can delete a website's data after about 7 days of not opening it. An app added to the
+  Home Screen is not affected, so install it. On every device, download a backup now and then (Settings tab).
+  The Today screen reminds you if you have not made a backup in 14 days.
+  Clearing browser data on purpose, or losing the phone, erases the records. Only a backup file protects against that.
+
+TOUR AND HELP
+  A short tour opens the first time the app is used on a device with no clients. Replay it from the ? button at the top
+  or from Settings > Help. Press and hold almost any button for 1.5 seconds to see what it does.
+  To change the hold time or the help wording, search for "ONBOARDING AND HELP" in index.html.

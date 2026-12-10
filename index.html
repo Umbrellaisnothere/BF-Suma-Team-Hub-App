@@ -13,9 +13,32 @@
 <!-- ===== STORAGE LAYER: saves data on this device. You normally do not need to edit this part. ===== -->
 <script>(function(){
 if(window.claude)return;
-var KEY='bfsuma-hub-v1',data={},subs=[];
-try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+/* Your records are kept in TWO places on this device (localStorage and IndexedDB). If the browser
+   clears one, the other is used to bring everything back. Data never leaves this device. */
+var KEY='bfsuma-hub-v1',META='bfsuma-hub-meta',DBN='bfsuma-hub',STORE='kv',DAY=864e5,COLS=['clients','posts','inbox','settings'];
+var data={},subs=[],idb=null,meta={savedAt:0,lastBackupAt:0,firstDataAt:0,remindAfter:0};
+var status={persisted:null,secondCopy:false,error:'',restored:''};
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+function tell(n){try{window.dispatchEvent(new CustomEvent(n))}catch(e){}}
+function openIdb(){return new Promise(function(res){var done=false;function fin(v){if(!done){done=true;res(v)}}setTimeout(function(){fin(null)},3000);try{var r=indexedDB.open(DBN,1);r.onupgradeneeded=function(){r.result.createObjectStore(STORE)};r.onsuccess=function(){fin(r.result)};r.onerror=r.onblocked=function(){fin(null)}}catch(e){fin(null)}})}
+function idbRead(){return new Promise(function(res){if(!idb)return res(null);try{var q=idb.transaction(STORE).objectStore(STORE).get('main');q.onsuccess=function(){res(q.result||null)};q.onerror=function(){res(null)}}catch(e){res(null)}})}
+function idbWrite(rec){return new Promise(function(res){if(!idb)return res(false);try{var t=idb.transaction(STORE,'readwrite');t.objectStore(STORE).put(rec,'main');t.oncomplete=function(){res(true)};t.onerror=t.onabort=function(){res(false)}}catch(e){res(false)}})}
+function hasRecords(d){return !!d&&['clients','posts','inbox'].some(function(c){return d[c]&&Object.keys(d[c]).length})}
+function writeAll(){var a=lsSet(KEY,JSON.stringify(data)),b=lsSet(META,JSON.stringify(meta));return idbWrite({data:data,savedAt:meta.savedAt,meta:meta}).then(function(c){status.secondCopy=!!idb&&c;return (a&&b)||c})}
+function save(){meta.savedAt=Date.now();if(!meta.firstDataAt&&hasRecords(data))meta.firstDataAt=meta.savedAt;
+  return writeAll().then(function(ok){status.error=ok?'':'This device could not store your data. Download a backup now.';tell(ok?'bf-saved':'bf-save-error');tell('bf-status')})}
+function askPersist(){try{if(!(navigator.storage&&navigator.storage.persisted))return;navigator.storage.persisted().then(function(p){if(p){status.persisted=true;tell('bf-status');return}return navigator.storage.persist().then(function(g){status.persisted=!!g;tell('bf-status')})}).catch(function(){})}catch(e){}}
+var ready=(async function(){
+  var raw=lsGet(KEY),parsed=null;
+  if(raw){try{parsed=JSON.parse(raw)}catch(e){lsSet(KEY+'.corrupt',raw);status.error='Your saved data looked damaged. A copy was kept.'}}
+  try{var m=JSON.parse(lsGet(META)||'null');if(m)Object.assign(meta,m)}catch(e){}
+  idb=await openIdb();var rec=await idbRead();status.secondCopy=!!idb;
+  if(rec&&rec.data&&(!parsed||(+rec.savedAt||0)>(+meta.savedAt||0))){if(!parsed&&hasRecords(rec.data))status.restored='the second copy';parsed=rec.data;if(rec.meta)Object.assign(meta,rec.meta)}
+  data=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{};
+  if(hasRecords(data)&&(raw===null||!rec||status.restored))writeAll();
+  askPersist();
+})();
 function snap(c){var docs=Object.keys(data[c]||{}).sort().map(function(id){var v=data[c][id];return{id:id,exists:true,data:function(){return v},metadata:{}}});return{docs:docs,size:docs.length,empty:!docs.length,metadata:{},docChanges:function(){return[]}}}
 function emit(c){subs.filter(function(s){return s.c===c}).forEach(function(s){s.f(snap(c))})}
 function col(c){return{onSnapshot:function(f){var s={c:c,f:f};subs.push(s);setTimeout(function(){f(snap(c))});return function(){subs.splice(subs.indexOf(s),1)}},
@@ -23,8 +46,14 @@ doc:function(id){return{set:async function(v){(data[c]=data[c]||{})[id]=JSON.par
 update:async function(v){var d=(data[c]||{})[id];if(!d)throw{code:'invalid_argument',message:'missing'};Object.assign(d,v);save();emit(c)},
 delete:async function(){if(data[c])delete data[c][id];save();emit(c)}}}}}
 var user={id:async function(){return'local'},profiles:async function(ids){var o={};[].concat(ids).forEach(function(i){o[i]={id:i,name:'You'}});return o},canEdit:async function(){return true}};
-window.claude={use:async function(n){return n==='db'?{collection:col}:n==='user'?user:null}};
-window.__local={export:function(){return JSON.stringify(data)},import:function(s){var d=JSON.parse(s);if(typeof d!=='object'||!d)throw 0;data=d;save();['clients','posts','inbox','settings'].forEach(emit)}};
+window.claude={use:async function(n){if(n==='db'){await ready;return{collection:col}}return n==='user'?user:null}};
+window.__local={
+  export:function(){meta.lastBackupAt=Date.now();writeAll();tell('bf-status');return JSON.stringify(data)},
+  import:function(s){var d=JSON.parse(s);if(!d||typeof d!=='object'||Array.isArray(d)||!COLS.some(function(c){return d[c]&&typeof d[c]==='object'}))throw 0;
+    lsSet(KEY+'.before-import',JSON.stringify(data));COLS.forEach(function(c){if(!d[c]||typeof d[c]!=='object')d[c]={}});data=d;save();COLS.forEach(emit)},
+  status:function(){return{persisted:status.persisted,secondCopy:status.secondCopy,error:status.error,restored:status.restored,savedAt:meta.savedAt,lastBackupAt:meta.lastBackupAt,firstDataAt:meta.firstDataAt,remindAfter:meta.remindAfter}},
+  snooze:function(days){meta.remindAfter=Date.now()+days*DAY;writeAll()},
+  ready:ready};
 })();</script>
 <!-- ===== THE APP STARTS HERE. Edit the EASY SETTINGS block near the top of the script to change categories and keywords. ===== -->
 <title>BF Suma Team Hub</title>
@@ -188,11 +217,62 @@ main,section,.group,.list,.item,.panel{grid-template-columns:minmax(0,1fr)}
 .acts select{min-width:0;max-width:100%;text-overflow:ellipsis}
 .item .meta,.item h3,.chip{overflow-wrap:anywhere}
 .chip{max-width:100%}
+
+/* =====================================================================
+   STATUS LINE: fades in, then fades out by itself. It shows again after a save
+   or when the page is refreshed. Problems stay on screen until they are fixed.
+   ===================================================================== */
+.brand{flex-wrap:nowrap;align-items:center}.brand h1{min-width:0}
+.statusline{min-height:1.4rem;padding-top:2px}
+#who{display:inline-block;color:var(--muted);font-size:.85rem}
+#who{opacity:0;transform:translateY(-4px);transition:opacity .45s ease,transform .45s ease;-webkit-user-select:none;user-select:none}
+#who.show{opacity:1;transform:none}
+#who.warn{color:var(--crit);font-weight:600}
+@media (prefers-reduced-motion:reduce){#who{transform:none;transition:opacity .2s}}
+.helpbtn{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:700 .95rem var(--font-body);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+@media (pointer:coarse),(max-width:640px){.helpbtn{width:40px;height:40px}}
+.facts{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:4px;font-size:.9rem}
+.facts li{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
+.facts b{text-align:right}
+
+/* =====================================================================
+   TOUR AND HELP CARDS (see the ONBOARDING AND HELP script at the bottom)
+   ===================================================================== */
+.tour-shield{position:fixed;inset:0;z-index:100;background:transparent}
+.tour-shield.dim{background:rgba(0,0,0,.6)}
+.tour-spot{position:fixed;z-index:101;border-radius:12px;pointer-events:none;opacity:0;box-shadow:0 0 0 3px #fff,0 0 0 9999px rgba(0,0,0,.6);transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease,opacity .2s}
+.tour-spot.on{opacity:1}
+.tour-card{position:fixed;z-index:102;left:50%;width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 14px 44px rgba(0,0,0,.4);display:grid;gap:10px;transform:translateX(-50%)}
+.tour-card[hidden],.tour-shield[hidden]{display:none!important}
+.tour-card.top{top:max(12px,env(safe-area-inset-top,0px))}
+.tour-card.bottom{bottom:max(12px,env(safe-area-inset-bottom,0px))}
+.tour-card.center{top:50%;transform:translate(-50%,-50%)}
+.tour-card h2{font-size:1.15rem;line-height:1.25}
+.tour-card p{margin:0}
+.tour-card .how{background:var(--accent-soft);border-radius:8px;padding:8px 10px;font-size:.9rem}
+.tour-card .step{font-size:.8rem;color:var(--muted);font-weight:600}
+.tour-card .tour-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tour-card .tour-actions .grow{flex:1}
+.tour-card .skip{background:none;border:0;color:var(--muted);font:600 .85rem var(--font-body);padding:10px 4px;cursor:pointer;text-decoration:underline;min-height:44px}
+.tour-dots{display:flex;gap:5px}
+.tour-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.tour-dots i.on{background:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.tour-card{animation:tour-in .18s ease-out}.tour-card.center{animation:tour-in-c .18s ease-out}}
+@keyframes tour-in{from{opacity:0;transform:translateX(-50%) translateY(8px)}}
+@keyframes tour-in-c{from{opacity:0;transform:translate(-50%,-48%)}}
+.hold-ring{position:fixed;z-index:99;width:76px;height:76px;margin:-38px 0 0 -38px;pointer-events:none;opacity:0}
+.hold-ring.on{opacity:1}
+.hold-ring circle{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-dasharray:213.6;stroke-dashoffset:213.6;transform:rotate(-90deg);transform-origin:center}
+.hold-ring.on circle{animation:hold-fill var(--hold-ms,1200ms) linear forwards}
+@keyframes hold-fill{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.hold-ring.on circle{animation:none;stroke-dashoffset:0;opacity:.6}}
+.pill,.chip,.due,.gh,.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 
 <div class="wrap">
 <header class="top">
-  <div class="brand"><h1>BF Suma Team Hub</h1><span id="who">Loading team data…</span></div>
+  <div class="brand"><h1>BF Suma Team Hub</h1><button id="help-btn" class="helpbtn" type="button" aria-label="Help and tour">?</button></div>
+  <div class="statusline"><span id="who" class="show" role="status" aria-live="polite">Loading team data…</span></div>
   <nav role="tablist" id="tabs">
     <button role="tab" data-tab="today" aria-selected="true">Today<span class="n" id="today-n" hidden></span></button>
     <button role="tab" data-tab="inbox" aria-selected="false">Inbox<span class="n" id="inbox-n" hidden></span></button>
@@ -373,6 +453,7 @@ function renderToday(){
   const todo=od.length+td.length+ro.length;
   el.innerHTML=`<div class="todayhead"><h2>${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</h2>
     ${todo?`<div class="pills">${od.length?`<span class="pill late">${od.length} overdue</span>`:''}${td.length?`<span class="pill now">${td.length} due today</span>`:''}${ro.length?`<span class="pill">${ro.length} reorder${ro.length>1?'s':''}</span>`:''}</div>`:'<div class="meta">You are all caught up.</div>'}</div>
+  ${backupDue()?`<div class="banner"><div class="grow"><b>Time to download a backup.</b><div class="meta">${window.__local.status().lastBackupAt?'Your last backup was '+daysAgo(window.__local.status().lastBackupAt)+'.':'You have not made one yet.'} It protects your clients if this phone is lost or cleared.</div></div><button class="btn" data-bk="now">Download backup</button><button class="btn ghost" data-bk="later">Later</button></div>`:''}
   ${state.inbox.length?`<div class="banner"><div class="grow"><b>${state.inbox.length} message${state.inbox.length>1?'s':''} waiting for you to confirm</b></div><button class="btn" data-goto="inbox">Open Inbox</button></div>`:''}
   ${sec('Overdue follow-ups',od.map(c=>clientCard(c,true)).join(''),od.length,'late')}
   ${sec('Follow up today',td.map(c=>clientCard(c,true)).join(''),td.length,'now')}
@@ -419,7 +500,7 @@ function renderInbox(){
   <form class="panel" id="inbox-form" autocomplete="off"><h2>2. Paste what the client wrote</h2>
     <div class="cols"><label style="grid-column:1/-1">Message<textarea id="i-text" rows="3" required placeholder="Paste the client’s WhatsApp message here"></textarea></label>
     <label>Client’s number (optional)<input id="i-phone" type="tel" inputmode="tel" placeholder="2547…"></label></div>
-    <div class="row" style="margin-top:12px"><button class="btn" type="submit">Suggest categories</button><span class="note">Nothing is added to Clients until you confirm it below.</span></div></form>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit" data-help="suggest">Suggest categories</button><span class="note">Nothing is added to Clients until you confirm it below.</span></div></form>
   <div class="panel"><h2>3. Confirm (${items.length})</h2><div class="list">${items.length?items.map(i=>`<article class="item">
     <div class="head"><div class="meta grow">Pasted by ${esc(owner(i.owner))}${i.created?' · '+esc(fmtDate(isoOf(new Date(i.created)))):''}${i.phone?' · '+esc(i.phone):''}</div>
     <div class="row"><button class="btn small" data-review="${esc(i.id)}">Review and add</button><button class="btn ghost small" data-discard="${esc(i.id)}">Discard</button></div></div>
@@ -455,7 +536,7 @@ function renderPosts(){
     <label>Date<input id="p-date" type="date" value="${todayISO()}" required></label>
     <label>Link<input id="p-link" type="url" placeholder="https://"></label>
     <label>Topic<input id="p-topic" placeholder="e.g. Immune support Reel" required></label></div>
-    <div class="row" style="margin-top:12px"><button class="btn" type="submit">Save post</button><span class="note">Update the numbers after 2 to 3 days.</span></div></form>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit" data-help="savepost">Save post</button><span class="note">Update the numbers after 2 to 3 days.</span></div></form>
   <div class="list">${list.length?list.map(p=>`<article class="item"><div class="head"><div class="grow"><h3>${esc(p.topic)}</h3><div class="meta">${esc(p.platform)} · ${esc(fmtDate(p.date))} · by ${esc(owner(p.owner))}${/^https:\/\//.test(p.link||'')?` · <a href="${esc(p.link)}" target="_blank" rel="noopener">Open post</a>`:''}</div></div>
     <button class="btn danger small" data-delpost="${esc(p.id)}">Delete</button></div>
     <div class="row">${['likes','comments','leads'].map(k=>`<label style="width:92px">${k[0].toUpperCase()+k.slice(1)}<input type="number" min="0" inputmode="numeric" data-post="${esc(p.id)}" data-k="${k}" value="${+p[k]||0}"></label>`).join('')}</div></article>`).join(''):'<div class="empty">No posts tracked yet. Log each post you share, then record likes, comments and the leads it brought.</div>'}</div>`;
@@ -471,8 +552,25 @@ function renderSettings(){
       ${ro?'':`<button class="btn ghost small" data-stup="${i}" aria-label="Move up">↑</button><button class="btn danger small" data-stdel="${i}">Remove</button>`}</div>`).join('')}</div>
     <div class="row" style="margin-top:14px;align-items:end"><label style="width:220px">Remind me before a reorder is due<input id="s-remind" type="number" min="0" max="30" inputmode="numeric" value="${+s.remindDays}"${ro?' disabled':''}></label><span class="note">days</span></div>
     ${ro?'<div class="note" style="margin-top:12px">Only team editors can change the pipeline.</div>':'<div class="row" style="margin-top:14px"><button class="btn ghost small" id="st-add">Add stage</button><button class="btn" id="st-save">Save settings</button></div>'}</div>
-  ${window.__local?`<div class="panel"><h2>Backup</h2><div class="note" style="margin-bottom:10px">This copy keeps data on this device only. Download a backup now and then, or use it to move your data to another device.</div><div class="row"><button class="btn small" id="bk-export">Download backup</button><label style="display:inline-block"><span class="btn ghost small" style="cursor:pointer">Restore backup</span><input id="bk-import" type="file" accept="application/json" hidden></label></div></div>`:''}`;
+  <div class="panel"><h2>Help</h2><div class="note" style="margin-bottom:10px">Forgot what a button does? Press and hold it for 1.5 seconds. You can also replay the tour.</div><button class="btn small" id="tour-start" type="button">Start the tour</button></div>
+  ${window.__local?`<div class="panel"><h2>Backup and storage</h2><div class="note" style="margin-bottom:10px">This copy keeps data on this device only. Download a backup now and then, or use it to move your data to another device.</div>${storageInfo()}<div class="row"><button class="btn small" id="bk-export">Download backup</button><label style="display:inline-block"><span class="btn ghost small" data-help="restore" style="cursor:pointer">Restore backup</span><input id="bk-import" type="file" accept="application/json" hidden></label></div></div>`:''}`;
 }
+/* BACKUP: a file you keep outside the phone is the only protection if the phone itself is lost or wiped. */
+const daysAgo=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<=0?'today':d===1?'1 day ago':d+' days ago'};
+function downloadBackup(){
+  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([window.__local.export()],{type:'application/json'}));
+  a.href=u;a.download='bf-suma-backup-'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
+  toast('Backup downloaded. Keep the file somewhere safe, such as your email or Google Drive.',true)}
+/* True when it is time to remind: 14 days since the last backup, or 3 days after the first record if there never was one. */
+function backupDue(){
+  if(!window.__local||!state.clients.length)return false;
+  const s=window.__local.status(),now=Date.now();if(now<s.remindAfter)return false;
+  return s.lastBackupAt?now-s.lastBackupAt>=14*864e5:(s.firstDataAt&&now-s.firstDataAt>=3*864e5)}
+function storageInfo(){
+  const s=window.__local.status(),app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  return `<ul class="facts"><li>Last backup<b>${s.lastBackupAt?daysAgo(s.lastBackupAt):'never'}</b></li><li>Second copy kept on this device<b>${s.secondCopy?'yes':'not available in this browser'}</b></li><li>Protected from automatic clean-up<b>${s.persisted?'yes':'not guaranteed'}</b></li><li>Installed as an app<b>${app?'yes':'no'}</b></li></ul>
+  ${app?'':'<div class="note" style="margin-bottom:10px">Not installed yet. In a browser tab, some phones clear a website’s data after a long time without opening it. Add this app to your home screen to avoid that, and download a backup now and then.</div>'}
+  ${s.error?`<div class="note" style="color:var(--crit);margin-bottom:10px">${esc(s.error)}</div>`:''}`}
 function readSettingsForm(){
   const cur=state.draft||state.settings;
   const names=[...document.querySelectorAll('[data-stname]')],days=[...document.querySelectorAll('[data-stdays]')];
@@ -521,7 +619,7 @@ function drawClient(){
     <label>Notes (what the client said, in their words)<textarea id="c-notes" rows="3">${esc(c.notes)}</textarea></label>
     <div class="checks"><label><input id="c-consent" type="checkbox"${c.consent?' checked':''}>Client agreed to me saving their details</label>
     <label><input id="c-doc" type="checkbox"${c.referDoctor?' checked':''}>Refer to doctor (serious symptoms, pregnancy, children, prescription medicine)</label></div>
-    <div class="row"><button class="btn" type="submit">${c.inboxId?'Confirm and add client':'Save client'}</button>${c.isNew?'':'<button class="btn danger" type="button" id="del-client">Delete client</button>'}</div>
+    <div class="row"><button class="btn" type="submit" data-help="saveclient">${c.inboxId?'Confirm and add client':'Save client'}</button>${c.isNew?'':'<button class="btn danger" type="button" id="del-client">Delete client</button>'}</div>
   </form>
   ${c.isNew?'<div class="note">Save the client first, then add purchases and concerns.</div>':`
   <div class="panel"><h2>Purchases and reorders</h2>
@@ -585,7 +683,9 @@ document.addEventListener('click',async e=>{
   if(t.dataset.review){const i=state.inbox.find(x=>x.id===t.dataset.review);if(i)openClient(null,{phone:i.phone||'',categories:i.categories||[],notes:i.text,referDoctor:(i.flags||[]).length>0,flags:i.flags||[],inboxId:i.id});return}
   if(t.dataset.discard){if(t.dataset.sure){await state.db.collection('inbox').doc(t.dataset.discard).delete();return}t.dataset.sure='1';t.textContent='Tap again to discard';return}
   if(t.id==='copy-link'){const i=$('g-link');if(!i.value)return toast('Enter your WhatsApp number first.');try{await navigator.clipboard.writeText(i.value);t.textContent='Copied'}catch(err){i.select();t.textContent='Press copy on the selected link'}return}
-  if(t.id==='bk-export'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window.__local.export()],{type:'application/json'}));a.download='bf-suma-backup-'+todayISO()+'.json';a.click();return}
+  if(t.id==='bk-export'){downloadBackup();return}
+  if(t.dataset.bk==='now'){downloadBackup();render();return}
+  if(t.dataset.bk==='later'){window.__local.snooze(7);render();return}
   if(t.id==='st-add'){const d=readSettingsForm();d.stages.push({id:uidNew(),name:'New stage',days:3});state.draft=d;renderSettings();return}
   if(t.dataset.stdel!==undefined){const d=readSettingsForm();d.stages.splice(+t.dataset.stdel,1);state.draft=d;renderSettings();return}
   if(t.dataset.stup!==undefined){const i=+t.dataset.stup,d=readSettingsForm();if(i>0){[d.stages[i-1],d.stages[i]]=[d.stages[i],d.stages[i-1]]}state.draft=d;renderSettings();return}
@@ -643,23 +743,243 @@ async function resolveNames(){
   }catch(e){}
 }
 function refresh(){if(!state.editing||$('drawer').hidden)render();else badges()}
-function fail(msg){state.loadError=msg;$('who').textContent=msg;refresh()}
+addEventListener('bf-saved',()=>say('Saved on this device',{ms:2200}));
+addEventListener('bf-save-error',()=>say(window.__local.status().error,{sticky:true,warn:true}));
+addEventListener('bf-status',()=>{if(state.tab==='settings'&&!typing('tab-settings'))renderSettings()});
+let whoTimer=null;
+/* Shows a short message in the header. It fades away after a few seconds unless it is a problem (sticky). */
+function say(msg,o){o=o||{};const el=$('who');if(!el)return;clearTimeout(whoTimer);el.textContent=msg;el.classList.toggle('warn',!!o.warn);requestAnimationFrame(()=>el.classList.add('show'));if(!o.sticky)whoTimer=setTimeout(()=>el.classList.remove('show'),o.ms||3500)}
+function fail(msg){state.loadError=msg;say(msg,{sticky:true,warn:true});refresh()}
 async function boot(){
   const db=await withTimeout(useCap('db'),12000);
   if(db===undefined)return fail('The team data did not respond.');
-  if(!db){$('who').textContent='Sign in to see your team’s records.';state.loaded={clients:true,posts:true,inbox:true};render();return}
-  state.db=db;$('who').textContent=window.__local?'Saved on this device':'Shared with your team';
-  const timer=setTimeout(()=>{state.slow=true;$('who').textContent='Still connecting to the team data…';refresh()},8000);
+  if(!db){say('Sign in to see your team’s records.',{sticky:true,warn:true});state.loaded={clients:true,posts:true,inbox:true};render();return}
+  state.db=db;say(window.__local?'Saved on this device':'Shared with your team',{ms:4000});
+  const timer=setTimeout(()=>{state.slow=true;say('Still connecting to the team data…',{sticky:true});refresh()},8000);
   const onErr=e=>{clearTimeout(timer);fail('Could not load team data ('+(e&&e.code||'error')+').')};
   /* Show data as soon as it arrives, then fill in names a moment later. */
   const sub=(name,key)=>db.collection(name).onSnapshot(s=>{clearTimeout(timer);state.slow=false;if(key==='clients')state.loadError=null;state[key]=s.docs.map(d=>({id:d.id,...d.data()}));state.loaded[key]=true;refresh();resolveNames().then(refresh)},onErr);
   sub('clients','clients');sub('posts','posts');sub('inbox','inbox');
   db.collection('settings').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='pipeline');if(d){const v=d.data();if(Array.isArray(v.stages)&&v.stages.length)state.settings={stages:v.stages,remindDays:v.remindDays??DEFAULT_REMIND_DAYS}}refresh()},onErr);
   identify();
+  if(window.__local){const st=window.__local.status();if(st.restored)setTimeout(()=>toast('Your records were restored from the safe copy kept on this device.',true),600)}
 }
 render();
 const h=(location.hash||'').slice(1);if(TABS.includes(h))setTab(h);
 boot();
+</script>
+
+
+<script>
+/* =====================================================================
+   ONBOARDING AND HELP
+   1. A short tour opens the first time the app is used on a device (when there are no clients yet).
+      Replay it any time from the "?" button at the top or from the Settings tab.
+   2. Press and hold almost any button for HELP_HOLD_MS to see what it does.
+   Edit the words below. Each HELP_MAP line links a CSS selector to an entry in HELP.
+   ===================================================================== */
+(function(){
+const HELP_HOLD_MS=1500;      /* press and hold this long (milliseconds) to open help */
+const RING_AFTER_MS=300;      /* the progress ring only appears after this, so normal taps stay clean */
+const MOVE_CANCEL_PX=10;      /* moving the finger more than this cancels the hold (the person is scrolling) */
+const TOUR_KEY='bfsuma-tour-v1';
+
+/* The tour. "tab" opens that screen first. "target" is what gets highlighted. */
+const TOUR=[
+ {title:'Welcome to BF Suma Team Hub',text:'A one-minute tour of where everything is. Your records stay on this device. You can skip at any time.'},
+ {tab:'today',target:'nav [data-tab=today]',title:'Today',text:'Start here every day. It lists who to follow up with and who is about to run out of product. Overdue clients show in red and a due-today client in amber.'},
+ {tab:'inbox',target:'nav [data-tab=inbox]',title:'Inbox',text:'Paste a message a client sent you on WhatsApp. The app suggests health categories, but nothing is added to your clients until you confirm it.'},
+ {tab:'clients',target:'nav [data-tab=clients]',title:'Clients',text:'All your clients in one place. Search, filter by category or stage, and tap Open to add notes, concerns and purchases.'},
+ {tab:'posts',target:'nav [data-tab=posts]',title:'Posts',text:'Log what you post on WhatsApp, Facebook, Instagram or TikTok. A few days later, record the likes, comments and leads it brought.'},
+ {tab:'dash',target:'nav [data-tab=dash]',title:'Dashboard',text:'Totals and charts: who is overdue, which concerns come up most, and which posts bring you leads.'},
+ {tab:'settings',target:'nav [data-tab=settings]',title:'Settings',text:'Rename your pipeline stages and choose how many days until each follow-up. Download a backup here too, so your records are safe if the phone is lost.'},
+ {tab:'today',target:'#help-btn',title:'Forgot what something does?',text:'Press and hold any button for 1.5 seconds and a help card explains it. Try it on this ? button. Tap it once to replay this tour.'},
+ {tab:'clients',title:'You are ready',text:'Open the Clients tab and tap Add client to start. Your first follow-up date is set for you from the client’s stage.'}
+];
+
+/* Help cards. what = what it does. how = how to use it. */
+const HELP={
+ tab_today:{title:'Today',what:'Your daily to-do list: overdue follow-ups, follow-ups due today, and reorders that are coming up.',how:'Tap a client’s WhatsApp button to message them, then tap Done.'},
+ tab_inbox:{title:'Inbox',what:'Where messages you paste from WhatsApp are sorted into health categories.',how:'Paste the message, tap Suggest categories, then review and add it. Nothing is saved to Clients until you confirm.'},
+ tab_clients:{title:'Clients',what:'Everyone you look after, with their stage, health interests and next follow-up.',how:'Use the search box and filters, or tap Add client. Tap Open on a card to edit it.'},
+ tab_posts:{title:'Posts',what:'A record of what you post on social media and how it performed.',how:'Log each post, then come back after 2 to 3 days and enter likes, comments and leads.'},
+ tab_dash:{title:'Dashboard',what:'Totals and charts of your clients, their concerns and your posts.',how:'Use it weekly to see who needs attention and which posts bring leads.'},
+ tab_settings:{title:'Settings',what:'Your pipeline stages, reorder reminder time, backup and help.',how:'Change a stage name or its follow-up days, then tap Save settings.'},
+ help:{title:'Help and tour',what:'Opens the tour again.',how:'Tap once to replay the tour. Press and hold any other button to see what it does.'},
+ status:{title:'Saved on this device',what:'Confirms your records were stored on this phone or computer. It fades away by itself and shows again after each save.',how:'If it turns red, download a backup from Settings right away.'},
+ done:{title:'Done',what:'Marks this follow-up finished and sets the next follow-up date from the client’s stage.',how:'Tap it after you have messaged or called the client.'},
+ tomorrow:{title:'Tomorrow',what:'Moves this follow-up to tomorrow.',how:'Use it when you could not reach the client today.'},
+ reordered:{title:'Reordered',what:'Records that the client bought this product again and works out the next reorder date.',how:'Tap it when the client has paid for the new order.'},
+ rsnooze:{title:'Remind in 7 days',what:'Hides this reorder reminder for a week.',how:'Use it when the client is not ready to reorder yet.'},
+ whatsapp:{title:'WhatsApp',what:'Opens a chat with this client in WhatsApp.',how:'Nothing is sent until you write a message and press send in WhatsApp.'},
+ open:{title:'Open',what:'Opens this client’s full record: notes, health concerns, purchases and follow-up date.',how:'Make your changes, then tap Save client.'},
+ up:{title:'Coming up this week',what:'A client whose follow-up is due in the next 7 days.',how:'Tap the row to open the client.'},
+ goto_inbox:{title:'Open Inbox',what:'Takes you to messages waiting for you to confirm.',how:'Review each one and add it to Clients, or discard it.'},
+ goto_posts:{title:'Log a post',what:'Takes you to the Posts tab, where you record what you shared today.',how:'Pick the platform, add a short description and save.'},
+ pills:{title:'Today at a glance',what:'How many follow-ups are overdue, how many are due today and how many reorders are coming.',how:'Work from the top of the list down.'},
+ due:{title:'How late',what:'Shows how overdue this follow-up is, or that it is due today. The coloured edge on the card matches it: red is overdue, amber is today.',how:'Clear the red ones first.'},
+ refer:{title:'Refer to doctor',what:'The notes mention symptoms that may need a doctor. This is a prompt for you, not a diagnosis.',how:'Kindly suggest the client sees a doctor or clinic. BF Suma products do not replace medical care.'},
+ reorderchip:{title:'Reorder date',what:'The date this client’s product is expected to run out, from the day it was bought and how long it lasts.',how:'Message them a few days before this date.'},
+ stage:{title:'Stage',what:'Where this client is in your pipeline, such as New lead or Customer.',how:'Change the stage on the card or in Settings. The next follow-up date follows the stage.'},
+ copylink:{title:'Copy link',what:'Copies a WhatsApp link with your number in it.',how:'Share the link. When a client taps it, WhatsApp opens a chat with you.'},
+ suggest:{title:'Suggest categories',what:'Reads the pasted message and suggests health categories and safety flags.',how:'Check the suggestions. Nothing is added to Clients yet.'},
+ review:{title:'Review and add',what:'Opens a new client form filled in from the message.',how:'Check the details and tap Confirm and add client.'},
+ discard:{title:'Discard',what:'Deletes this waiting message.',how:'Tap twice to confirm.'},
+ addclient:{title:'Add client',what:'Starts a new client record.',how:'Enter a name and phone number, choose a stage and save.'},
+ savepost:{title:'Save post',what:'Adds this post to your list.',how:'Come back later to enter the likes, comments and leads.'},
+ saveclient:{title:'Save client',what:'Stores this client on your device.',how:'The follow-up date is filled in from the stage unless you change it.'},
+ stadd:{title:'Add stage',what:'Adds a new step to your pipeline.',how:'Name it, set the days until follow-up, then tap Save settings.'},
+ stsave:{title:'Save settings',what:'Stores your stage names, follow-up days and reorder reminder time.',how:'Changes apply to clients as they move between stages.'},
+ backup:{title:'Download backup',what:'Saves all your records in one file.',how:'Keep the file in your email or Google Drive. It is the only protection if the phone is lost or wiped.'},
+ restore:{title:'Restore backup',what:'Loads records from a backup file you saved earlier.',how:'This replaces what is on this device. A copy of the current data is kept first.'},
+ backupnow:{title:'Download backup',what:'Saves a backup file now.',how:'Then keep the file somewhere safe outside this phone.'},
+ close:{title:'Close',what:'Closes this panel and goes back to the list.',how:'Changes are saved when you tap Save client.'},
+ donefollow:{title:'Done, set next follow-up',what:'Finishes this follow-up and sets the next date from the client’s stage.',how:'Tap it after you have been in touch.'},
+ delclient:{title:'Delete client',what:'Removes this client for good.',how:'Tap twice to confirm. Download a backup first if you are unsure.'}
+};
+
+/* First match wins, so put specific selectors before general ones. */
+const HELP_MAP=[
+ ['[data-help]',null],
+ ['#help-btn','help'],['#who','status'],
+ ['[data-tab=today]','tab_today'],['[data-tab=inbox]','tab_inbox'],['[data-tab=clients]','tab_clients'],['[data-tab=posts]','tab_posts'],['[data-tab=dash]','tab_dash'],['[data-tab=settings]','tab_settings'],
+ ['.up','up'],['[data-act=done]','done'],['[data-act=tomorrow]','tomorrow'],['[data-act=reordered]','reordered'],['[data-act=rsnooze]','rsnooze'],
+ ['a[href*="wa.me"]','whatsapp'],['[data-goto=inbox]','goto_inbox'],['[data-goto=posts]','goto_posts'],['[data-bk=now]','backupnow'],
+ ['#close-drawer','close'],['#done-follow','donefollow'],['#del-client','delclient'],['[data-open]','open'],
+ ['.pills','pills'],['.due','due'],['.chip.crit','refer'],['.chip.warn','reorderchip'],['.tags .stage','stage'],
+ ['#copy-link','copylink'],['[data-review]','review'],['[data-discard]','discard'],['#add-client','addclient'],
+ ['#st-add','stadd'],['#st-save','stsave'],['#bk-export','backup']
+];
+const HELP_KEY={suggest:1,savepost:1,saveclient:1,restore:1};
+
+const $q=(s,r)=>(r||document).querySelector(s);
+let ui=null,mode=null,step=0,returnFocus=null,hold=null,suppressUntil=0,suppressEl=null,tourTimer=null;
+const root=document.documentElement;
+root.style.setProperty('--hold-ms',(HELP_HOLD_MS-RING_AFTER_MS)+'ms');
+
+function resolve(el){
+  if(!el||!el.closest)return null;
+  for(const [sel,key] of HELP_MAP){
+    const m=el.closest(sel);
+    if(m){const k=key||m.getAttribute('data-help');if(k&&HELP[k])return{el:m,key:k}}
+  }
+  return null;
+}
+function build(){
+  if(ui)return ui;
+  const shield=document.createElement('div');shield.className='tour-shield';shield.hidden=true;
+  const spot=document.createElement('div');spot.className='tour-spot';
+  const card=document.createElement('div');card.className='tour-card';card.hidden=true;card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','tour-title');card.tabIndex=-1;
+  const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');ring.setAttribute('class','hold-ring');ring.setAttribute('viewBox','0 0 76 76');ring.innerHTML='<circle cx="38" cy="38" r="34"></circle>';
+  document.body.append(shield,spot,card,ring);
+  shield.addEventListener('click',e=>{if(mode==='help'&&e.target===shield&&Date.now()-(ui.openedAt||0)>700)closeCard()});
+  ui={shield,spot,card,ring};return ui;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function place(target){
+  const {spot,card,shield}=build();
+  if(target){
+    try{const r0=target.getBoundingClientRect();if(r0.top<0||r0.bottom>innerHeight)target.scrollIntoView({block:'center'})}catch(e){}
+    const r=target.getBoundingClientRect(),pad=6;
+    spot.style.left=(r.left-pad)+'px';spot.style.top=(r.top-pad)+'px';spot.style.width=(r.width+pad*2)+'px';spot.style.height=(r.height+pad*2)+'px';
+    spot.classList.add('on');shield.classList.remove('dim');
+    const low=(r.top+r.height/2)>innerHeight/2;card.classList.remove('center');card.classList.toggle('top',low);card.classList.toggle('bottom',!low);
+  }else{spot.classList.remove('on');shield.classList.add('dim');card.classList.remove('top','bottom');card.classList.add('center')}
+}
+function open(html,target){
+  const {card,shield}=build();
+  if(card.hidden)returnFocus=document.activeElement;
+  card.innerHTML=html;shield.hidden=false;card.hidden=false;ui.openedAt=Date.now();place(target);
+  const f=card.querySelector('[data-focus]')||card;try{f.focus({preventScroll:true})}catch(e){}
+}
+function closeCard(){
+  if(!ui)return;ui.card.hidden=true;ui.shield.hidden=true;ui.spot.classList.remove('on');mode=null;
+  try{if(returnFocus&&returnFocus.focus)returnFocus.focus({preventScroll:true})}catch(e){}
+}
+function markSeen(){try{localStorage.setItem(TOUR_KEY,'1')}catch(e){}}
+
+/* ---- the tour ---- */
+function showStep(){
+  const s=TOUR[step],last=step===TOUR.length-1;
+  if(s.tab&&typeof setTab==='function'&&typeof state!=='undefined'&&state.tab!==s.tab)setTab(s.tab);
+  requestAnimationFrame(()=>{
+    const t=s.target?$q(s.target):null;
+    open(`<div class="step">Step ${step+1} of ${TOUR.length}</div><h2 id="tour-title">${esc(s.title)}</h2><p>${esc(s.text)}</p>
+      <div class="tour-actions"><div class="tour-dots" aria-hidden="true">${TOUR.map((_,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</div><span class="grow"></span>
+      ${step>0?'<button class="btn ghost small" data-tour="back">Back</button>':''}<button class="btn small" data-tour="next" data-focus>${last?'Finish':step===0?'Start the tour':'Next'}</button></div>
+      ${last?'':'<div class="tour-actions"><button class="skip" data-tour="skip">Skip the tour</button></div>'}`,t);
+  });
+}
+function startTour(){mode='tour';step=0;showStep()}
+function endTour(){markSeen();closeCard();if(typeof setTab==='function')setTab('today')}
+
+/* ---- help card for one control ---- */
+function showHelp(r){
+  mode='help';const e=HELP[r.key];
+  open(`<h2 id="tour-title">${esc(e.title)}</h2><p>${esc(e.what)}</p><div class="how"><b>How to use it:</b> ${esc(e.how)}</div>
+    <div class="tour-actions"><button class="skip" data-tour="replay">Replay the tour</button><span class="grow"></span><button class="btn small" data-tour="close" data-focus>Got it</button></div>`,r.el);
+}
+
+/* ---- press and hold ---- */
+function ringOff(){if(ui)ui.ring.classList.remove('on')}
+function cancelHold(){if(!hold)return;clearTimeout(hold.t);clearTimeout(hold.r);ringOff();hold=null}
+document.addEventListener('pointerdown',e=>{
+  suppressUntil=0;suppressEl=null;   /* every new press starts clean */
+  if(e.button!==0||e.isPrimary===false||(ui&&!ui.card.hidden))return;
+  const r=resolve(e.target);if(!r)return;
+  cancelHold();hold={x:e.clientX,y:e.clientY,r:setTimeout(()=>{const {ring}=build();ring.style.left=hold.x+'px';ring.style.top=hold.y+'px';ring.classList.remove('on');void ring.getBoundingClientRect();ring.classList.add('on')},RING_AFTER_MS),
+    t:setTimeout(()=>{ringOff();hold=null;suppressUntil=Date.now()+900;suppressEl=r.el;try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}showHelp(r)},HELP_HOLD_MS)};
+},{passive:true});
+document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>MOVE_CANCEL_PX)cancelHold()},{passive:true});
+['pointerup','pointercancel','dragstart','scroll','blur'].forEach(n=>addEventListener(n,cancelHold,{passive:true,capture:true}));
+document.addEventListener('visibilitychange',cancelHold);
+/* After a successful hold, the release must not also count as a tap. */
+document.addEventListener('click',e=>{if(Date.now()<suppressUntil&&suppressEl&&(suppressEl.contains(e.target)||e.target.contains(suppressEl))){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},true);
+document.addEventListener('contextmenu',e=>{if(hold||(suppressEl&&Date.now()<suppressUntil+1000))e.preventDefault()});
+
+/* ---- buttons inside the cards, keyboard ---- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-tour]');
+  if(b){
+    const a=b.dataset.tour;
+    if(a==='next'){if(step>=TOUR.length-1)endTour();else{step++;showStep()}}
+    else if(a==='back'){if(step>0){step--;showStep()}}
+    else if(a==='skip')endTour();
+    else if(a==='close')closeCard();
+    else if(a==='replay'){closeCard();startTour()}
+    return;
+  }
+  if(e.target.closest&&e.target.closest('#help-btn')&&!(ui&&!ui.card.hidden))startTour();
+  else if(e.target.closest&&e.target.closest('#tour-start')){startTour()}
+});
+document.addEventListener('keydown',e=>{
+  const open_=ui&&!ui.card.hidden;
+  if(open_){
+    if(e.key==='Escape'){e.preventDefault();mode==='tour'?endTour():closeCard();return}
+    if(e.key==='Tab'){const f=[...ui.card.querySelectorAll('button')];if(!f.length)return;const i=f.indexOf(document.activeElement);e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus()}
+    if(mode==='tour'&&e.key==='ArrowRight'){const n=ui.card.querySelector('[data-tour=next]');n&&n.click()}
+    if(mode==='tour'&&e.key==='ArrowLeft'){const n=ui.card.querySelector('[data-tour=back]');n&&n.click()}
+    return;
+  }
+  if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){const r=resolve(document.activeElement);if(r){e.preventDefault();showHelp(r)}}
+});
+addEventListener('resize',()=>{if(ui&&!ui.card.hidden&&mode==='tour')showStep()});
+
+/* ---- first run ---- */
+function maybeAutoStart(){
+  let seen;try{seen=localStorage.getItem(TOUR_KEY)}catch(e){return}
+  if(seen)return;
+  let n=0;tourTimer=setInterval(()=>{
+    if(++n>60){clearInterval(tourTimer);return}
+    if(typeof state==='undefined'||!state.loaded||!state.loaded.clients)return;
+    clearInterval(tourTimer);
+    if(state.clients.length){markSeen();return}   /* people who already have clients do not get the tour pushed on them */
+    setTimeout(()=>{if(!ui||ui.card.hidden)startTour()},900);
+  },250);
+}
+window.bfTour={start:startTour,help:k=>showHelp({el:null,key:k}),holdMs:HELP_HOLD_MS};
+if(document.readyState==='complete')maybeAutoStart();else addEventListener('load',maybeAutoStart);
+})();
 </script>
 
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
