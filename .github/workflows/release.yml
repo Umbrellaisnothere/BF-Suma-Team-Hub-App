@@ -1,0 +1,40 @@
+name: Check and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax check every script
+        run: for f in storage.js app.js help.js pwa.js sw.js; do node --check "$f"; done
+      - name: Security check
+        run: node scripts/security-check.mjs
+      - name: Block client data from being committed
+        run: |
+          if git ls-files | grep -Ei 'backup.*\.json$|\.corrupt$|\.env'; then echo "Client data or secrets found in the repo"; exit 1; fi
+  release:
+    needs: check
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the package
+        run: |
+          mkdir out
+          zip -r "out/BF-Suma-Team-Hub-${GITHUB_REF_NAME}.zip" . -x '.git/*' '.github/*' 'out/*' 'scripts/*'
+          (cd out && sha256sum *.zip > SHA256SUMS.txt)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --title "BF Suma Team Hub $GITHUB_REF_NAME" --generate-notes

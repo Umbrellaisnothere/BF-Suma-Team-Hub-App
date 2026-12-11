@@ -1,6 +1,12 @@
-
+# To never commit client data or records or secrets
+*backup*.json
+*.corrupt
+*before-import
 .DS_Store
 Thumbs.db
-.vercel
+.vercel/
 .env
+.env.*
+nodes_modules/
+out/
 bf-suma-backup-*.json
