@@ -245,3 +245,25 @@ nav .lbl .short{display:none}
 .u-display-grid-gap-4px{display:grid;gap:4px}
 .u-font-weight-600{font-weight:600}
 .u-align-self-end{align-self:end}
+
+/* "?" button pulses until first use (new people can find help). Respects reduced motion. */
+.helpbtn.hint{border-color:var(--accent);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent);animation:hint-pulse 1.8s ease-out 6}
+@keyframes hint-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}70%,100%{box-shadow:0 0 0 12px transparent}}
+@media (prefers-reduced-motion:reduce){.helpbtn.hint{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}}
+
+/* Backup settings and dialogs */
+.bkprefs{display:grid;gap:10px;margin:0 0 14px;padding:12px 0;border-top:1px solid var(--line)}
+.bkprefs h3{margin:0;font-size:1rem}
+.bkprefs label{display:grid;gap:4px;font-weight:600;font-size:.9rem}
+.bkprefs label input[type=checkbox]{width:auto}
+.bk-shield{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:grid;place-items:center;padding:16px}
+.bk-card{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(100%,380px);display:grid;gap:10px}
+.bk-card h2{margin:0;font-size:1.1rem}.bk-card p{margin:0;font-size:.92rem;color:var(--muted)}
+.bk-card label{display:grid;gap:4px;font-weight:600;font-size:.88rem}
+.bk-err{color:var(--crit);font-size:.85rem;min-height:1em}
+.bk-actions{justify-content:flex-end}
+.bkprefs label.check{display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600}
+.bkprefs label.check input{flex:none;width:20px;height:20px;margin:0}
+
+.install-steps{margin:0;padding-left:1.2rem;display:grid;gap:6px;font-size:.92rem}
+.banner.install .meta{color:var(--muted)}

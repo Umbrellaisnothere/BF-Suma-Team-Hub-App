@@ -44,6 +44,8 @@ var user={id:async function(){return'local'},profiles:async function(ids){var o=
 window.claude={use:async function(n){if(n==='db'){await ready;return{collection:col}}return n==='user'?user:null}};
 window.__local={
   export:function(){meta.lastBackupAt=Date.now();writeAll();tell('bf-status');return JSON.stringify(data)},
+  peek:function(){return JSON.stringify(data)},
+  markBackup:function(){meta.lastBackupAt=Date.now();writeAll();tell('bf-status')},
   import:function(s){if(typeof s!=='string'||s.length>MAXFILE)throw 0;var d=JSON.parse(s);if(!d||typeof d!=='object'||Array.isArray(d)||!COLS.some(function(c){return d[c]&&typeof d[c]==='object'}))throw 0;
     lsSet(KEY+'.before-import',JSON.stringify(data));data=cleanData(d);save();COLS.forEach(emit)},
   status:function(){return{persisted:status.persisted,secondCopy:status.secondCopy,error:status.error,restored:status.restored,savedAt:meta.savedAt,lastBackupAt:meta.lastBackupAt,firstDataAt:meta.firstDataAt,remindAfter:meta.remindAfter}},

@@ -174,11 +174,13 @@ function renderToday(){
   const todo=od.length+td.length+ro.length;
   el.innerHTML=`<div class="todayhead"><h2>${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</h2>
     ${todo?`<div class="pills">${od.length?`<span class="pill late">${od.length} overdue</span>`:''}${td.length?`<span class="pill now">${td.length} due today</span>`:''}${ro.length?`<span class="pill">${ro.length} reorder${ro.length>1?'s':''}</span>`:''}</div>`:'<div class="meta">You are all caught up.</div>'}</div>
-  ${backupDue()?`<div class="banner"><div class="grow"><b>Time to download a backup.</b><div class="meta">${window.__local.status().lastBackupAt?'Your last backup was '+daysAgo(window.__local.status().lastBackupAt)+'.':'You have not made one yet.'} It protects your clients if this phone is lost or cleared.</div></div><button class="btn" data-bk="now">Download backup</button><button class="btn ghost" data-bk="later">Later</button></div>`:''}
+  ${backupDue()?(()=>{const d=window.bfBackup.due(),last=window.__local.status().lastBackupAt;return `<div class="banner"><div class="grow"><b>${d.waitWifi?'A backup is due. Waiting for Wi-Fi.':'Time to back up your clients.'}</b><div class="meta">${last?'Your last backup was '+daysAgo(last)+'.':'You have not made one yet.'} It protects your clients if this phone is lost or cleared.</div></div><button class="btn" data-bk="now">${d.waitWifi?'Back up anyway':'Back up now'}</button><button class="btn ghost" data-bk="later">Later</button></div>`})():''}
   ${state.inbox.length?`<div class="banner"><div class="grow"><b>${state.inbox.length} message${state.inbox.length>1?'s':''} waiting for you to confirm</b></div><button class="btn" data-goto="inbox">Open Inbox</button></div>`:''}
   ${sec('Overdue follow-ups',od.map(c=>clientCard(c,true)).join(''),od.length,'late')}
   ${sec('Follow up today',td.map(c=>clientCard(c,true)).join(''),td.length,'now')}
   ${sec('Reorders due',ro.map(x=>reorderCard(x.c,x.p)).join(''),ro.length,'reorder')}
+  ${window.bfInstall?window.bfInstall.bannerHtml():''}
+  ${!cs.length?`<div class="banner welcome"><div class="grow"><b>New here? Take the 1-minute tour.</b><div class="meta">It shows each tab and what the buttons do. You can press and hold any button later to see its help.</div></div><button class="btn" data-tour-start type="button">Start the tour</button></div>`:''}
   ${!todo&&!state.inbox.length?`<div class="empty"><b>Nothing due today.</b><br>${cs.length?'New follow-ups and reorders will show up here by themselves.':'Add your first client, or share a chat link from the Inbox tab.'}</div>`:''}
   ${noPost?`<div class="banner"><div class="grow">You have not logged a post today.</div><button class="btn" data-goto="posts">Log a post</button></div>`:''}
   ${up.length?`<div class="group"><h2 class="gh">Coming up this week<span>${up.length}</span></h2><div class="list">${up.map(c=>`<button class="up" data-open="${esc(c.id)}"><b>${esc(c.name)}</b><span class="meta">${esc(fmtDate(c.nextFollowUp))}, ${esc(c.stage)}</span></button>`).join('')}</div></div>`:''}`;
@@ -273,20 +275,16 @@ function renderSettings(){
       ${ro?'':`<button class="btn ghost small" data-stup="${i}" aria-label="Move up">↑</button><button class="btn danger small" data-stdel="${i}">Remove</button>`}</div>`).join('')}</div>
     <div class="row u-margin-top-14px-align-items-end"><label class="u-width-220px">Remind me before a reorder is due<input id="s-remind" type="number" min="0" max="30" inputmode="numeric" value="${+s.remindDays}"${ro?' disabled':''}></label><span class="note">days</span></div>
     ${ro?'<div class="note u-margin-top-12px">Only team editors can change the pipeline.</div>':'<div class="row u-margin-top-14px"><button class="btn ghost small" id="st-add">Add stage</button><button class="btn" id="st-save">Save settings</button></div>'}</div>
+  ${window.bfInstall?window.bfInstall.panelHtml():''}
   <div class="panel"><h2>Help</h2><div class="note u-margin-bottom-10px">Forgot what a button does? Press and hold it for 1.5 seconds. You can also replay the tour.</div><button class="btn small" id="tour-start" type="button">Start the tour</button></div>
-  ${window.__local?`<div class="panel"><h2>Backup and storage</h2><div class="note u-margin-bottom-10px">This copy keeps data on this device only. Download a backup now and then, or use it to move your data to another device.</div>${storageInfo()}<div class="row"><button class="btn small" id="bk-export">Download backup</button><label class="u-display-inline-block"><span class="btn ghost small u-cursor-pointer" data-help="restore">Restore backup</span><input id="bk-import" type="file" accept="application/json" hidden></label></div></div>`:''}`;
+  ${window.__local?`<div class="panel"><h2>Backup and storage</h2><div class="note u-margin-bottom-10px">Your records are kept on this device only. Back them up now and then. You can also use a backup to move your data to another phone.</div>${storageInfo()}${window.bfBackup?window.bfBackup.panelHtml():''}<div class="row"><button class="btn small" id="bk-export">Back up now</button><button class="btn ghost small" id="bk-download">Save to this phone</button><label class="u-display-inline-block"><span class="btn ghost small u-cursor-pointer" data-help="restore">Restore backup</span><input id="bk-import" type="file" accept="application/json,.json" hidden></label></div></div>`:''}`;
 }
 /* BACKUP: a file you keep outside the phone is the only protection if the phone itself is lost or wiped. */
 const daysAgo=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<=0?'today':d===1?'1 day ago':d+' days ago'};
-function downloadBackup(){
-  const a=document.createElement('a'),u=URL.createObjectURL(new Blob([window.__local.export()],{type:'application/json'}));
-  a.href=u;a.download='bf-suma-backup-'+todayISO()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
-  toast('Backup downloaded. Keep the file somewhere safe, such as your email or Google Drive.',true)}
-/* True when it is time to remind: 14 days since the last backup, or 3 days after the first record if there never was one. */
+/* True when a backup is due, using the schedule chosen in Settings (backup.js). */
 function backupDue(){
   if(!window.__local||!state.clients.length)return false;
-  const s=window.__local.status(),now=Date.now();if(now<s.remindAfter)return false;
-  return s.lastBackupAt?now-s.lastBackupAt>=14*864e5:(s.firstDataAt&&now-s.firstDataAt>=3*864e5)}
+  return window.bfBackup?window.bfBackup.due().due:false}
 function storageInfo(){
   const s=window.__local.status(),app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   return `<ul class="facts"><li>Last backup<b>${s.lastBackupAt?daysAgo(s.lastBackupAt):'never'}</b></li><li>Second copy kept on this device<b>${s.secondCopy?'yes':'not available in this browser'}</b></li><li>Protected from automatic clean-up<b>${s.persisted?'yes':'not guaranteed'}</b></li><li>Installed as an app<b>${app?'yes':'no'}</b></li></ul>
@@ -404,8 +402,9 @@ document.addEventListener('click',async e=>{
   if(t.dataset.review){const i=state.inbox.find(x=>x.id===t.dataset.review);if(i)openClient(null,{phone:i.phone||'',categories:i.categories||[],notes:i.text,referDoctor:(i.flags||[]).length>0,flags:i.flags||[],inboxId:i.id});return}
   if(t.dataset.discard){if(t.dataset.sure){await state.db.collection('inbox').doc(t.dataset.discard).delete();return}t.dataset.sure='1';t.textContent='Tap again to discard';return}
   if(t.id==='copy-link'){const i=$('g-link');if(!i.value)return toast('Enter your WhatsApp number first.');try{await navigator.clipboard.writeText(i.value);t.textContent='Copied'}catch(err){i.select();t.textContent='Press copy on the selected link'}return}
-  if(t.id==='bk-export'){downloadBackup();return}
-  if(t.dataset.bk==='now'){downloadBackup();render();return}
+  if(t.id==='bk-export'){window.bfBackup.run('share').then(()=>render());return}
+  if(t.id==='bk-download'){window.bfBackup.run('download').then(()=>render());return}
+  if(t.dataset.bk==='now'){window.bfBackup.run('share').then(()=>render());return}
   if(t.dataset.bk==='later'){window.__local.snooze(7);render();return}
   if(t.id==='st-add'){const d=readSettingsForm();d.stages.push({id:uidNew(),name:'New stage',days:3});state.draft=d;renderSettings();return}
   if(t.dataset.stdel!==undefined){const d=readSettingsForm();d.stages.splice(+t.dataset.stdel,1);state.draft=d;renderSettings();return}
@@ -434,7 +433,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='f-mine'){state.filter.mine=t.checked;renderClients()}
   if(t.id==='c-stage'){$('c-next').value=dateForStage(t.value)}
   if(t.id==='g-cat'){$('g-link').value=chatLink($('g-num').value,t.value)}
-  if(t.id==='bk-import'&&t.files[0]){if(t.files[0].size>4e6){toast('That file is too large to be a backup.');t.value='';return}const r=new FileReader();r.onload=()=>{try{window.__local.import(String(r.result));toast('Backup restored.',true)}catch(err){toast('That file is not a valid backup.')}};r.readAsText(t.files[0])}
+  if(t.id==='bk-import'&&t.files[0]){const bkf=t.files[0];t.value='';/* reset so choosing the same file again still works */if(bkf.size>4e6){toast('That file is too large to be a backup.');return}const r=new FileReader();r.onload=()=>{window.bfBackup.restore(String(r.result)).then(()=>toast('Backup restored.',true)).catch(err=>toast(err&&err.message==='wrong-password'?'Wrong password. Nothing was changed.':err&&err.message==='cancelled'?'Restore cancelled. Nothing was changed.':'That file is not a valid backup.'))};r.readAsText(bkf)}
   if(t.dataset.qstage){await patchClient(t.dataset.qstage,{stage:t.value,nextFollowUp:dateForStage(t.value)})}
   if(t.dataset.pstatus!==undefined){readClientForm();state.editing.problems[+t.dataset.pstatus].status=t.value;await saveClient();drawClient()}
   if(t.dataset.post&&state.db){const p=state.posts.find(x=>x.id===t.dataset.post);if(p)try{await state.db.collection('posts').doc(p.id).update({[t.dataset.k]:Math.max(0,+t.value||0),updated:Date.now()})}catch(err){toast('Could not save: '+(err.message||err.code))}}

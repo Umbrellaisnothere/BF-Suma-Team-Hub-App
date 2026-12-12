@@ -9,7 +9,7 @@
 const HELP_HOLD_MS=1500;      /* press and hold this long (milliseconds) to open help */
 const RING_AFTER_MS=300;      /* the progress ring only appears after this, so normal taps stay clean */
 const MOVE_CANCEL_PX=10;      /* moving the finger more than this cancels the hold (the person is scrolling) */
-const TOUR_KEY='bfsuma-tour-v1';
+const TOUR_KEY='bfsuma-tour-v1',HINT_KEY='bfsuma-help-used';
 
 /* The tour. "tab" opens that screen first. "target" is what gets highlighted. */
 const TOUR=[
@@ -176,8 +176,8 @@ document.addEventListener('click',e=>{
     else if(a==='replay'){closeCard();startTour()}
     return;
   }
-  if(e.target.closest&&e.target.closest('#help-btn')&&!(ui&&!ui.card.hidden))startTour();
-  else if(e.target.closest&&e.target.closest('#tour-start')){startTour()}
+  if(e.target.closest&&e.target.closest('#help-btn')){const hb=document.getElementById('help-btn');if(hb)hb.classList.remove('hint');try{localStorage.setItem(HINT_KEY,'1')}catch(x){}if(!(ui&&!ui.card.hidden))startTour()}
+  else if(e.target.closest&&e.target.closest('#tour-start,[data-tour-start]')){startTour()}
 });
 document.addEventListener('keydown',e=>{
   const open_=ui&&!ui.card.hidden;
@@ -194,14 +194,19 @@ addEventListener('resize',()=>{if(ui&&!ui.card.hidden&&mode==='tour')showStep()}
 
 /* ---- first run ---- */
 function maybeAutoStart(){
-  let seen;try{seen=localStorage.getItem(TOUR_KEY)}catch(e){return}
+  let seen=null,ok=true;try{seen=localStorage.getItem(TOUR_KEY)}catch(e){ok=false}
+  /* The "?" button pulses until it is used once, so people who skip the tour can still find help. */
+  let used=null;try{used=localStorage.getItem(HINT_KEY)}catch(e){}
+  const hb=document.getElementById('help-btn');
+  if(hb&&!used&&!seen)hb.classList.add('hint');
   if(seen)return;
+  if(!ok&&sessionStorage.getItem('bfsuma-tour-shown'))return;
   let n=0;tourTimer=setInterval(()=>{
-    if(++n>60){clearInterval(tourTimer);return}
+    if(++n>240){clearInterval(tourTimer);return}   /* waits up to a minute for slow phones */
     if(typeof state==='undefined'||!state.loaded||!state.loaded.clients)return;
     clearInterval(tourTimer);
     if(state.clients.length){markSeen();return}   /* people who already have clients do not get the tour pushed on them */
-    setTimeout(()=>{if(!ui||ui.card.hidden)startTour()},900);
+    setTimeout(()=>{if(!ui||ui.card.hidden){try{sessionStorage.setItem('bfsuma-tour-shown','1')}catch(e){}startTour()}},900);
   },250);
 }
 window.bfTour={start:startTour,help:k=>showHelp({el:null,key:k}),holdMs:HELP_HOLD_MS};

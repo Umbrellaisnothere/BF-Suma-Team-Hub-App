@@ -10,9 +10,10 @@
 <meta name="theme-color" content="#0f1713" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="BF Suma Hub">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head><body>
 <!-- ===== STORAGE LAYER: saves data on this device. You normally do not need to edit this part. ===== -->
@@ -44,7 +45,9 @@
 <div class="drawer" id="drawer" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Client record"></div></div>
 
 <script src="storage.js" defer></script>
+<script src="backup.js" defer></script>
 <script src="app.js" defer></script>
+<script src="install.js" defer></script>
 <script src="help.js" defer></script>
 <script src="pwa.js" defer></script>
 </body></html>
