@@ -16,7 +16,7 @@ FILES
 INSTALL: open your Vercel link in Chrome, Edge or Safari, then "Install app" or "Add to Home Screen".
 
 AFTER YOU CHANGE ANY FILE
-  1. Edit the version in sw.js (bfsuma-v7 -> bfsuma-v8) so phones pick up the change.
+  1. Edit the version in sw.js (bfsuma-v8 -> bfsuma-v9) so phones pick up the change.
   2. Run: node scripts/security-check.mjs
   3. git add -A, git commit, git push.
   If you add a new file, also add its name to the list at the top of sw.js.

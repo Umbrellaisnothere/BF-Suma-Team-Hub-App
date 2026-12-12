@@ -25,5 +25,42 @@
    "type": "image/png",
    "purpose": "maskable"
   }
+ ],
+ "id": "/bf-suma-team-hub",
+ "description": "Keep track of your BF Suma clients, health categories, follow-ups and social posts in one place. Your records stay on your device.",
+ "orientation": "any",
+ "categories": [
+  "business",
+  "productivity",
+  "health"
+ ],
+ "lang": "en",
+ "dir": "ltr",
+ "display_override": [
+  "standalone",
+  "minimal-ui"
+ ],
+ "launch_handler": {
+  "client_mode": [
+   "focus-existing",
+   "auto"
+  ]
+ },
+ "prefer_related_applications": false,
+ "screenshots": [
+  {
+   "src": "screenshots/today-narrow.png",
+   "sizes": "390x844",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "Today screen with clients to follow up"
+  },
+  {
+   "src": "screenshots/today-wide.png",
+   "sizes": "1280x720",
+   "type": "image/png",
+   "form_factor": "wide",
+   "label": "Today screen on a laptop"
+  }
  ]
 }

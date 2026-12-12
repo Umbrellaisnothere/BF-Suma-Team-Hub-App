@@ -1,6 +1,6 @@
 /* Offline cache. SECURITY: only same-origin, successful (200) responses are stored, so an error page or a
    response from another site can never be cached and replayed. Change the version number when files change. */
-const C='bfsuma-v7';
+const C='bfsuma-v8';
 const F=['./','index.html','styles.css','storage.js','app.js','help.js','pwa.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
