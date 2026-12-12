@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "app.vercel.bf_suma_team_hub_app.twa",
-        "sha256_cert_fingerprints": ["93:1A:A9:48:B7:97:1C:4C:69:D5:DD:07:60:4B:65:A1:1F:B6:82:F0:2B:1D:22:62:BC:7E:21:18:53:BA:E3:B0"]
+        "sha256_cert_fingerprints": ["45:A3:1C:9D:E3:83:88:C6:41:D6:95:8E:04:3A:13:75:0B:EB:C9:66:56:C1:70:62:1F:A6:2C:1A:3C:C6:EA:9D","93:1A:A9:48:B7:97:1C:4C:69:D5:DD:07:60:4B:65:A1:1F:B6:82:F0:2B:1D:22:62:BC:7E:21:18:53:BA:E3:B0"]
       }
     }]
