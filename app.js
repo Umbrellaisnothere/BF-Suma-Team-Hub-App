@@ -463,6 +463,7 @@ async function resolveNames(){
   }catch(e){}
 }
 function refresh(){if(!state.editing||$('drawer').hidden)render();else badges()}
+window.bfRefresh=refresh;window.bfToast=msg=>toast(msg,true);
 addEventListener('bf-saved',()=>say('Saved on this device',{ms:2200}));
 addEventListener('bf-save-error',()=>say(window.__local.status().error,{sticky:true,warn:true}));
 addEventListener('bf-status',()=>{if(state.tab==='settings'&&!typing('tab-settings'))renderSettings()});

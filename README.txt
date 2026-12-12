@@ -8,6 +8,8 @@ FILES
   app.js               the app (search "EASY SETTINGS" for categories, keywords, platforms)
   install.js           install button (Android) and Add to Home Screen steps (iPhone)
   help.js              first-run tour and press-and-hold help (search "ONBOARDING AND HELP")
+  refresh.js           pull down to refresh (installed app on a touch screen)
+  logo-word.png, logo-mark.png   header logo (the lettering takes the theme colour)
   pwa.js, sw.js        install and offline support
   manifest.webmanifest, icon-192.png, icon-512.png   app name and icons
   vercel.json          security headers applied by Vercel (do not delete)
@@ -18,7 +20,7 @@ FILES
 INSTALL: open your Vercel link in Chrome, Edge or Safari, then "Install app" or "Add to Home Screen".
 
 AFTER YOU CHANGE ANY FILE
-  1. Edit the version in sw.js (bfsuma-v9 -> bfsuma-v10) so phones pick up the change.
+  1. Edit the version in sw.js (bfsuma-v10 -> bfsuma-v11) so phones pick up the change.
   2. Run: node scripts/security-check.mjs
   3. git add -A, git commit, git push.
   If you add a new file, also add its name to the list at the top of sw.js.

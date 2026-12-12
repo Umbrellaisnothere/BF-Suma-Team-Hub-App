@@ -267,3 +267,21 @@ nav .lbl .short{display:none}
 
 .install-steps{margin:0;padding-left:1.2rem;display:grid;gap:6px;font-size:.92rem}
 .banner.install .meta{color:var(--muted)}
+
+/* LOGO: the wordmark is a cut-out (a mask), so it takes the colour of the theme. The pinwheel keeps its own colours. */
+.logo{display:flex;align-items:center;gap:9px;margin:0;font-size:inherit;line-height:0}
+.logo-mark{flex:none;width:28px;height:29px;background:url(logo-mark.png) center/contain no-repeat}
+.logo-word{flex:0 1 auto;height:17px;aspect-ratio:452/72;max-width:100%;background-color:var(--fg);-webkit-mask:url(logo-word.png) left center/contain no-repeat;mask:url(logo-word.png) left center/contain no-repeat}
+.u-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* PULL TO REFRESH (installed app on a touch screen only; see refresh.js) */
+html.ptr-on,html.ptr-on body{overscroll-behavior-y:contain}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:30;pointer-events:none;opacity:0;transform:translate(-50%,calc(var(--pull,0px) - 44px));transition:opacity .15s ease}
+.ptr.show{opacity:1}
+.ptr-dot{width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.18);position:relative}
+.ptr-dot::after{content:"";position:absolute;inset:8px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);transform:rotate(calc(var(--pull,0px) * 4deg))}
+.ptr.ready .ptr-dot::after{border-color:var(--accent-soft);border-top-color:var(--accent)}
+.ptr.busy{transition:none}
+.ptr.busy .ptr-dot::after{animation:ptr-spin .8s linear infinite}
+@keyframes ptr-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ptr.busy .ptr-dot::after{animation:none;border-top-color:var(--accent);border-right-color:var(--accent)}}
