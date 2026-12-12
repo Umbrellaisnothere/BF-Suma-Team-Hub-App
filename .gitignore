@@ -1,12 +1,19 @@
-# To never commit client data or records or secrets
+# Never commit client data or secrets
 *backup*.json
 *.corrupt
-*before-import
-.DS_Store
-Thumbs.db
-.vercel/
+*.before-import
 .env
 .env.*
-nodes_modules/
+.DS_Store
+node_modules/
 out/
+.vercel/
+Thumbs.db
 bf-suma-backup-*.json
+
+# Android signing (never commit)
+*.keystore
+*.jks
+signing-key-info.txt
+*.apk
+*.aab
