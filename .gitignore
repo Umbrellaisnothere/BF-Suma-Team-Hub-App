@@ -16,4 +16,7 @@ bf-suma-backup-*.json
 *.jks
 signing-key-info.txt
 *.apk
-*.aab
+*.aab# add these
+*.csv
+*.zip
+bf-suma-*.json

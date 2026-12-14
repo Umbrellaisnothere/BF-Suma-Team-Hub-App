@@ -2,7 +2,7 @@
 if(window.claude&&typeof window.claude.use==='function')return;
 /* Your records are kept in TWO places on this device (localStorage and IndexedDB). If the browser
    clears one, the other is used to bring everything back. Data never leaves this device. */
-var KEY='bfsuma-hub-v1',META='bfsuma-hub-meta',DBN='bfsuma-hub',STORE='kv',DAY=864e5,COLS=['clients','posts','inbox','settings'];
+var KEY='bfsuma-hub-v1',META='bfsuma-hub-meta',DBN='bfsuma-hub',STORE='kv',DAY=864e5,COLS=['clients','posts','inbox','settings','captions'];
 var BAD={'__proto__':1,'constructor':1,'prototype':1},MAXFILE=4e6;
 /* SECURITY: everything read from storage or from a backup file is copied through clean(). It drops the keys that
    can poison JavaScript objects, shortens oversized text and limits how deep and wide the data can be. */

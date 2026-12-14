@@ -64,9 +64,10 @@ function normRec(kind,r){
     purchases:_arr(r.purchases).filter(_isObj).map(u=>({...u,id:_str(u.id,64),product:_str(u.product,120),date:_day(u.date),days:_num(u.days,0,3650),due:_day(u.due)}))};
   if(kind==='posts')return{...r,id,platform:_str(r.platform,40),date:_day(r.date),link:_str(r.link,500),topic:_str(r.topic,200),owner:_str(r.owner,64),likes:_num(r.likes,0,1e9),comments:_num(r.comments,0,1e9),leads:_num(r.leads,0,1e9)};
   if(kind==='inbox')return{...r,id,text:_str(r.text,5000),phone:_str(r.phone,40),owner:_str(r.owner,64),created:_num(r.created,0,9e15),categories:_strs(r.categories,60),flags:_strs(r.flags,60)};
+  if(kind==='captions')return{id,text:_str(r.text,2000),tag:_str(r.tag,40),fav:!!r.fav,used:_num(r.used,0,1e6),lastUsed:_day(r.lastUsed),created:_num(r.created,0,9e15),owner:_str(r.owner,64),auto:!!r.auto};
   return r}
 const $=id=>document.getElementById(id);
-const state={clients:[],posts:[],inbox:[],settings:{stages:DEFAULT_PIPELINE.map(s=>({...s})),remindDays:DEFAULT_REMIND_DAYS},draft:null,canEdit:false,db:null,uid:null,names:{},tab:'today',filter:{q:'',cat:'',stage:'',mine:false},editing:null,loaded:{clients:false,posts:false,inbox:false}};
+const state={clients:[],posts:[],inbox:[],captions:[],capQ:'',capFilter:'all',settings:{stages:DEFAULT_PIPELINE.map(s=>({...s})),remindDays:DEFAULT_REMIND_DAYS},draft:null,canEdit:false,db:null,uid:null,names:{},tab:'today',filter:{q:'',cat:'',stage:'',mine:false},editing:null,loaded:{clients:false,posts:false,inbox:false}};
 const uidNew=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const opts=(arr,sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
 const waLink=p=>{const n=String(p||'').replace(/[^\d]/g,'');return n?'https://wa.me/'+n:''};
@@ -249,15 +250,55 @@ function renderClients(){
   if(keep){const i=$('f-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 
+
+/* CAPTIONS: a library of captions to reuse. WhatsApp has no way for an app to post a Status for you, so "Post to Status"
+   copies the caption and opens WhatsApp; you paste it into a new Status. */
+const capKey=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+function captionsHtml(){
+  const q=capKey(state.capQ),f=state.capFilter;
+  let l=state.captions.filter(c=>c.text).slice().sort((a,b)=>(+b.fav-+a.fav)||((b.lastUsed||'').localeCompare(a.lastUsed||''))||(b.created-a.created));
+  if(f==='fav')l=l.filter(c=>c.fav);else if(f==='used')l=l.filter(c=>c.used>0);else if(f==='new')l=l.filter(c=>!c.used);
+  if(q)l=l.filter(c=>capKey(c.text).includes(q)||capKey(c.tag).includes(q));
+  const tabs=[['all','All'],['fav','Starred'],['used','Used'],['new','Not used yet']].map(([k,n])=>`<button type="button" class="btn ${f===k?'':'ghost'} small" data-capf="${k}" aria-pressed="${f===k}">${n}</button>`).join('');
+  return `<section class="panel" id="cap-panel"><h2>Caption library</h2>
+    <div class="note">Captions you log or write here are saved automatically. Tap Post to Status to copy one and open WhatsApp, then paste it into a new Status.</div>
+    <label class="u-margin-top-12px">New caption<textarea id="cap-new" maxlength="2000" rows="3" placeholder="Write or paste a caption"></textarea></label>
+    <div class="row u-margin-top-12px"><input id="cap-tag" maxlength="40" class="u-flex-2-min-width-130px" placeholder="Label (optional), e.g. Immune" aria-label="Label"><button class="btn" type="button" id="cap-save">Save caption</button></div>
+    <div class="row u-margin-top-14px">${tabs}</div>
+    <label class="u-margin-top-12px">Search<input id="cap-q" maxlength="80" type="search" value="${esc(state.capQ)}" placeholder="Search captions"></label>
+    <div class="list u-margin-top-12px">${l.length?l.map(c=>`<article class="item"><div class="head"><div class="grow"><div class="meta">${c.tag?esc(c.tag)+' · ':''}${c.used?`Used ${c.used} time${c.used>1?'s':''}${c.lastUsed?', last '+esc(fmtDate(c.lastUsed)):''}`:'Not used yet'}</div></div>
+      <button class="btn ghost small" data-capfav="${esc(c.id)}" aria-pressed="${c.fav}" aria-label="${c.fav?'Remove star':'Star this caption'}">${c.fav?'★':'☆'}</button></div>
+      <p class="cap-text">${esc(c.text)}</p>
+      <div class="row"><button class="btn small" data-capstatus="${esc(c.id)}">Post to Status</button><button class="btn ghost small" data-capcopy="${esc(c.id)}">Copy</button><button class="btn ghost small" data-capshare="${esc(c.id)}">Share</button><button class="btn danger small" data-capdel="${esc(c.id)}">Delete</button></div></article>`).join(''):`<div class="empty">${state.captions.length?'No captions match.':'No captions yet. Save one above, or add a caption when you log a post.'}</div>`}</div></section>`}
+/* Saves a caption once. The same text is never stored twice; reusing it only counts a use. */
+async function saveCaption(text,{used=false,tag='',auto=false}={}){
+  text=String(text||'').trim().slice(0,2000);if(text.length<3||!state.db)return null;
+  const k=capKey(text),ex=state.captions.find(c=>capKey(c.text)===k),now=todayISO();
+  try{
+    if(ex){const up={updated:Date.now()};if(used){up.used=ex.used+1;up.lastUsed=now}if(tag&&!ex.tag)up.tag=tag.slice(0,40);await state.db.collection('captions').doc(ex.id).update(up);return ex.id}
+    if(state.captions.length>=2000){toast('Caption library is full. Delete some old ones first.');return null}
+    const c={id:uidNew(),text,tag:tag.slice(0,40),fav:false,used:used?1:0,lastUsed:used?now:'',created:Date.now(),owner:state.uid,auto};
+    await state.db.collection('captions').doc(c.id).set(c);return c.id}
+  catch(e){toast('Could not save: '+(e.message||e.code));return null}}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const x=document.createElement('textarea');x.value=t;x.setAttribute('readonly','');x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.select();const ok=document.execCommand('copy');x.remove();return ok}catch(e){return false}}
+async function useCaption(id,how){
+  const c=state.captions.find(x=>x.id===id);if(!c)return;
+  if(how==='status'){const w=window.open('https://wa.me/','_blank','noopener,noreferrer');const ok=await copyText(c.text);toast(ok?'Copied. In WhatsApp open Status, tap the pencil, and paste.':'Could not copy. Press and hold the text to copy it.',ok);if(!w)toast('Open WhatsApp yourself, then paste.',true)}
+  else if(how==='copy'){const ok=await copyText(c.text);toast(ok?'Caption copied':'Could not copy. Press and hold the text to copy it.',ok)}
+  else if(how==='share'){if(navigator.share){try{await navigator.share({text:c.text})}catch(e){if(e&&e.name==='AbortError')return}}else{const ok=await copyText(c.text);toast(ok?'Sharing is not available here. Caption copied.':'Could not copy.',ok)}}
+  try{await state.db.collection('captions').doc(id).update({used:c.used+1,lastUsed:todayISO(),updated:Date.now()})}catch(e){}}
+
 /* POSTS: log social posts and their results. */
 function renderPosts(){
   const el=$('tab-posts');
   const list=state.posts.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  el.innerHTML=`<form class="panel" id="post-form" autocomplete="off"><h2>Log a post</h2>
+  el.innerHTML=`${captionsHtml()}<form class="panel" id="post-form" autocomplete="off"><h2>Log a post</h2>
     <div class="cols"><label>Platform<select id="p-platform">${opts(PLATFORMS.slice(0,4),'Facebook')}</select></label>
     <label>Date<input id="p-date" type="date" value="${todayISO()}" required></label>
     <label>Link<input id="p-link" maxlength="500" type="url" placeholder="https://"></label>
     <label>Topic<input id="p-topic" maxlength="200" placeholder="e.g. Immune support Reel" required></label></div>
+    <label class="u-margin-top-12px">Caption you used (saved to your library)<textarea id="p-cap" maxlength="2000" rows="3" placeholder="Paste the caption here. It is kept so you can use it again."></textarea></label>
     <div class="row u-margin-top-12px"><button class="btn" type="submit" data-help="savepost">Save post</button><span class="note">Update the numbers after 2 to 3 days.</span></div></form>
   <div class="list">${list.length?list.map(p=>`<article class="item"><div class="head"><div class="grow"><h3>${esc(p.topic)}</h3><div class="meta">${esc(p.platform)} · ${esc(fmtDate(p.date))} · by ${esc(owner(p.owner))}${/^https:\/\//.test(p.link||'')?` · <a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open post</a>`:''}</div></div>
     <button class="btn danger small" data-delpost="${esc(p.id)}">Delete</button></div>
@@ -399,6 +440,13 @@ document.addEventListener('click',async e=>{
   if(t.id==='del-client'){if(t.dataset.sure){await state.db.collection('clients').doc(state.editing.id).delete();return closeDrawer()}t.dataset.sure='1';t.textContent='Tap again to delete for good';return}
   if(t.dataset.delp!==undefined){readClientForm();state.editing.problems.splice(+t.dataset.delp,1);await saveClient();drawClient();return}
   if(t.dataset.delpu){readClientForm();state.editing.purchases=state.editing.purchases.filter(x=>x.id!==t.dataset.delpu);await saveClient();drawClient();return}
+  if(t.dataset.capf){state.capFilter=t.dataset.capf;return renderPosts()}
+  if(t.id==='cap-save'){const x=$('cap-new');if(!x.value.trim())return toast('Write a caption first.');const id=await saveCaption(x.value,{tag:$('cap-tag').value.trim()});if(id){x.value='';$('cap-tag').value='';toast('Caption saved',true)}return}
+  if(t.dataset.capstatus)return useCaption(t.dataset.capstatus,'status');
+  if(t.dataset.capcopy)return useCaption(t.dataset.capcopy,'copy');
+  if(t.dataset.capshare)return useCaption(t.dataset.capshare,'share');
+  if(t.dataset.capfav){const c=state.captions.find(x=>x.id===t.dataset.capfav);if(c)try{await state.db.collection('captions').doc(c.id).update({fav:!c.fav,updated:Date.now()})}catch(e){}return}
+  if(t.dataset.capdel){if(t.dataset.sure){await state.db.collection('captions').doc(t.dataset.capdel).delete();return}t.dataset.sure='1';t.textContent='Tap again';return}
   if(t.dataset.delpost){if(t.dataset.sure){await state.db.collection('posts').doc(t.dataset.delpost).delete();return}t.dataset.sure='1';t.textContent='Tap again';return}
   if(t.dataset.review){const i=state.inbox.find(x=>x.id===t.dataset.review);if(i)openClient(null,{phone:i.phone||'',categories:i.categories||[],notes:i.text,referDoctor:(i.flags||[]).length>0,flags:i.flags||[],inboxId:i.id});return}
   if(t.dataset.discard){if(t.dataset.sure){await state.db.collection('inbox').doc(t.dataset.discard).delete();return}t.dataset.sure='1';t.textContent='Tap again to discard';return}
@@ -425,10 +473,11 @@ document.addEventListener('submit',async e=>{
     const doc={id:uidNew(),text,phone,categories:a.cats,flags:a.flags,owner:state.uid,created:Date.now()};
     try{await state.db.collection('inbox').doc(doc.id).set(doc)}catch(err){toast('Could not save: '+(err.message||err.code))}
   }
-  if(id==='post-form'){if(!state.db)return toast('Sign in to save.');const p={id:uidNew(),platform:$('p-platform').value,date:$('p-date').value,link:$('p-link').value.trim(),topic:$('p-topic').value.trim(),likes:0,comments:0,leads:0,owner:state.uid,updated:Date.now()};document.activeElement.blur();try{await state.db.collection('posts').doc(p.id).set(p)}catch(err){toast('Could not save: '+(err.message||err.code))}}
+  if(id==='post-form'){if(!state.db)return toast('Sign in to save.');const p={id:uidNew(),platform:$('p-platform').value,date:$('p-date').value,link:$('p-link').value.trim(),topic:$('p-topic').value.trim(),likes:0,comments:0,leads:0,owner:state.uid,updated:Date.now()};document.activeElement.blur();const cap=$('p-cap').value;try{await state.db.collection('posts').doc(p.id).set(p);if(cap.trim())await saveCaption(cap,{used:true,tag:p.platform,auto:true})}catch(err){toast('Could not save: '+(err.message||err.code))}}
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id==='cap-new'&&t.value.trim().length>=3){const id=await saveCaption(t.value,{tag:($('cap-tag')||{value:''}).value.trim(),auto:true});if(id)toast('Caption saved automatically',true);return}
   if(t.id==='f-cat'){state.filter.cat=t.value;renderClients()}
   if(t.id==='f-stage'){state.filter.stage=t.value;renderClients()}
   if(t.id==='f-mine'){state.filter.mine=t.checked;renderClients()}
@@ -440,6 +489,7 @@ document.addEventListener('change',async e=>{
   if(t.dataset.post&&state.db){const p=state.posts.find(x=>x.id===t.dataset.post);if(p)try{await state.db.collection('posts').doc(p.id).update({[t.dataset.k]:Math.max(0,+t.value||0),updated:Date.now()})}catch(err){toast('Could not save: '+(err.message||err.code))}}
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='cap-q'){state.capQ=e.target.value.slice(0,80);const p=$('cap-panel'),pos=e.target.selectionStart;p.outerHTML=captionsHtml();const q=$('cap-q');q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}return}
   if(e.target.id==='f-q'){state.filter.q=e.target.value;renderClients()}
   if(e.target.id==='g-num'){try{localStorage.setItem('bfs-num',e.target.value)}catch(err){}$('g-link').value=chatLink(e.target.value,$('g-cat').value)}
 });
@@ -481,7 +531,7 @@ async function boot(){
   const onErr=e=>{clearTimeout(timer);fail('Could not load team data ('+(e&&e.code||'error')+').')};
   /* Show data as soon as it arrives, then fill in names a moment later. */
   const sub=(name,key)=>db.collection(name).onSnapshot(s=>{clearTimeout(timer);state.slow=false;if(key==='clients')state.loadError=null;state[key]=s.docs.map(d=>normRec(key,{...d.data(),id:d.id}));state.loaded[key]=true;refresh();resolveNames().then(refresh)},onErr);
-  sub('clients','clients');sub('posts','posts');sub('inbox','inbox');
+  sub('clients','clients');sub('posts','posts');sub('inbox','inbox');db.collection('captions').onSnapshot(s=>{state.captions=s.docs.map(d=>normRec('captions',{...d.data(),id:d.id}));state.loaded.captions=true;render()},()=>{});
   db.collection('settings').onSnapshot(s=>{const d=s.docs.find(x=>x.id==='pipeline');if(d){const v=d.data();const st=Array.isArray(v.stages)?v.stages.filter(_isObj).slice(0,30).map((x,i)=>({id:_str(x.id,40)||'s'+i,name:_str(x.name,80)||'Stage '+(i+1),days:_num(x.days,0,365)})):[];if(st.length)state.settings={stages:st,remindDays:_num(v.remindDays??DEFAULT_REMIND_DAYS,0,30)}}refresh()},onErr);
   identify();
   if(window.__local){const st=window.__local.status();if(st.restored)setTimeout(()=>toast('Your records were restored from the safe copy kept on this device.',true),600)}
