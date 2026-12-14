@@ -50,6 +50,15 @@ window.__local={
     lsSet(KEY+'.before-import',JSON.stringify(data));data=cleanData(d);save();COLS.forEach(emit)},
   status:function(){return{persisted:status.persisted,secondCopy:status.secondCopy,error:status.error,restored:status.restored,savedAt:meta.savedAt,lastBackupAt:meta.lastBackupAt,firstDataAt:meta.firstDataAt,remindAfter:meta.remindAfter}},
   snooze:function(days){meta.remindAfter=Date.now()+days*DAY;writeAll()},
+  /* Used only by the lock screen's "Forgot my PIN": erases this app's records and settings from the device. The display choice stays. */
+  wipe:async function(word){
+    if(word!=='ERASE')throw 0;
+    data=cleanData({});subs.length=0;
+    try{if(idb){idb.close();idb=null}}catch(e){}
+    await new Promise(function(res){try{var q=indexedDB.deleteDatabase(DBN);q.onsuccess=q.onerror=q.onblocked=function(){res()}}catch(e){res()}setTimeout(res,3000)});
+    try{indexedDB.deleteDatabase('bfsuma-bk')}catch(e){}
+    try{Object.keys(localStorage).filter(function(k){return k.indexOf('bfsuma')===0&&k!=='bfsuma-display'}).forEach(function(k){localStorage.removeItem(k)})}catch(e){}
+  },
   ready:ready};
 Object.freeze(window.__local);
 })();

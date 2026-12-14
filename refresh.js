@@ -2,7 +2,7 @@
    and a laptop has no use for it. It checks for a newer version of the app (and loads it), then redraws the current screen. */
 (function(){
   'use strict';
-  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  var standalone=!!(window.bfInstall&&bfInstall.isInstalledApp())||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
   var touch=window.matchMedia&&matchMedia('(pointer: coarse)').matches;
   if(!standalone||!touch)return;
   var doc=document.documentElement,TRIGGER=72,MAX=120;
@@ -13,7 +13,8 @@
   var y0=null,dy=0,busy=false,pulling=false;
   function blocked(t){
     if(!(t instanceof Element))return true;
-    if(t.closest('input,textarea,select,[contenteditable],.drawer,.tour-card,.bk-shield,[role=dialog]'))return true;
+    if(t.closest('input,textarea,select,[contenteditable],.drawer,.tour-card,.bk-shield,.lock,[role=dialog]'))return true;
+    if(doc.hasAttribute('data-locked'))return true;
     var d=document.getElementById('drawer');return !!(d&&!d.hidden);
   }
   function set(px,state){

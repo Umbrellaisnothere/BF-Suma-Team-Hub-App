@@ -180,7 +180,6 @@ function renderToday(){
   ${sec('Follow up today',td.map(c=>clientCard(c,true)).join(''),td.length,'now')}
   ${sec('Reorders due',ro.map(x=>reorderCard(x.c,x.p)).join(''),ro.length,'reorder')}
   ${window.bfInstall?window.bfInstall.bannerHtml():''}
-  ${!cs.length?`<div class="banner welcome"><div class="grow"><b>New here? Take the 1-minute tour.</b><div class="meta">It shows each tab and what the buttons do. You can press and hold any button later to see its help.</div></div><button class="btn" data-tour-start type="button">Start the tour</button></div>`:''}
   ${!todo&&!state.inbox.length?`<div class="empty"><b>Nothing due today.</b><br>${cs.length?'New follow-ups and reorders will show up here by themselves.':'Add your first client, or share a chat link from the Inbox tab.'}</div>`:''}
   ${noPost?`<div class="banner"><div class="grow">You have not logged a post today.</div><button class="btn" data-goto="posts">Log a post</button></div>`:''}
   ${up.length?`<div class="group"><h2 class="gh">Coming up this week<span>${up.length}</span></h2><div class="list">${up.map(c=>`<button class="up" data-open="${esc(c.id)}"><b>${esc(c.name)}</b><span class="meta">${esc(fmtDate(c.nextFollowUp))}, ${esc(c.stage)}</span></button>`).join('')}</div></div>`:''}`;
@@ -276,6 +275,8 @@ function renderSettings(){
     <div class="row u-margin-top-14px-align-items-end"><label class="u-width-220px">Remind me before a reorder is due<input id="s-remind" type="number" min="0" max="30" inputmode="numeric" value="${+s.remindDays}"${ro?' disabled':''}></label><span class="note">days</span></div>
     ${ro?'<div class="note u-margin-top-12px">Only team editors can change the pipeline.</div>':'<div class="row u-margin-top-14px"><button class="btn ghost small" id="st-add">Add stage</button><button class="btn" id="st-save">Save settings</button></div>'}</div>
   ${window.bfInstall?window.bfInstall.panelHtml():''}
+  ${window.bfDisplay?window.bfDisplay.panelHtml():''}
+  ${window.bfLock?window.bfLock.panelHtml():''}
   <div class="panel"><h2>Help</h2><div class="note u-margin-bottom-10px">Forgot what a button does? Press and hold it for 1.5 seconds. You can also replay the tour.</div><button class="btn small" id="tour-start" type="button">Start the tour</button></div>
   ${window.__local?`<div class="panel"><h2>Backup and storage</h2><div class="note u-margin-bottom-10px">Your records are kept on this device only. Back them up now and then. You can also use a backup to move your data to another phone.</div>${storageInfo()}${window.bfBackup?window.bfBackup.panelHtml():''}<div class="row"><button class="btn small" id="bk-export">Back up now</button><button class="btn ghost small" id="bk-download">Save to this phone</button><label class="u-display-inline-block"><span class="btn ghost small u-cursor-pointer" data-help="restore">Restore backup</span><input id="bk-import" type="file" accept="application/json,.json" hidden></label></div></div>`:''}`;
 }
@@ -286,8 +287,8 @@ function backupDue(){
   if(!window.__local||!state.clients.length)return false;
   return window.bfBackup?window.bfBackup.due().due:false}
 function storageInfo(){
-  const s=window.__local.status(),app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  return `<ul class="facts"><li>Last backup<b>${s.lastBackupAt?daysAgo(s.lastBackupAt):'never'}</b></li><li>Second copy kept on this device<b>${s.secondCopy?'yes':'not available in this browser'}</b></li><li>Protected from automatic clean-up<b>${s.persisted?'yes':'not guaranteed'}</b></li><li>Installed as an app<b>${app?'yes':'no'}</b></li></ul>
+  const s=window.__local.status(),app=window.bfInstall?window.bfInstall.isInstalledApp():(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true);
+  return `<ul class="facts"><li>Last backup<b>${s.lastBackupAt?daysAgo(s.lastBackupAt):'never'}</b></li><li>Second copy kept on this device<b>${s.secondCopy?'yes':'not available in this browser'}</b></li><li>Protected from automatic clean-up<b>${s.persisted?'yes':'not guaranteed'}</b></li><li>Using the installed app<b>${app?'yes':'no, this is a browser page'}</b></li></ul>
   ${app?'':'<div class="note u-margin-bottom-10px">Not installed yet. In a browser tab, some phones clear a website’s data after a long time without opening it. Add this app to your home screen to avoid that, and download a backup now and then.</div>'}
   ${s.error?`<div class="note u-color-var-crit-margin-bottom-10px">${esc(s.error)}</div>`:''}`}
 function readSettingsForm(){
@@ -402,9 +403,9 @@ document.addEventListener('click',async e=>{
   if(t.dataset.review){const i=state.inbox.find(x=>x.id===t.dataset.review);if(i)openClient(null,{phone:i.phone||'',categories:i.categories||[],notes:i.text,referDoctor:(i.flags||[]).length>0,flags:i.flags||[],inboxId:i.id});return}
   if(t.dataset.discard){if(t.dataset.sure){await state.db.collection('inbox').doc(t.dataset.discard).delete();return}t.dataset.sure='1';t.textContent='Tap again to discard';return}
   if(t.id==='copy-link'){const i=$('g-link');if(!i.value)return toast('Enter your WhatsApp number first.');try{await navigator.clipboard.writeText(i.value);t.textContent='Copied'}catch(err){i.select();t.textContent='Press copy on the selected link'}return}
-  if(t.id==='bk-export'){window.bfBackup.run('share').then(()=>render());return}
+  if(t.id==='bk-export'){window.bfBackup.run('auto').then(()=>render());return}
   if(t.id==='bk-download'){window.bfBackup.run('download').then(()=>render());return}
-  if(t.dataset.bk==='now'){window.bfBackup.run('share').then(()=>render());return}
+  if(t.dataset.bk==='now'){window.bfBackup.run('auto').then(()=>render());return}
   if(t.dataset.bk==='later'){window.__local.snooze(7);render();return}
   if(t.id==='st-add'){const d=readSettingsForm();d.stages.push({id:uidNew(),name:'New stage',days:3});state.draft=d;renderSettings();return}
   if(t.dataset.stdel!==undefined){const d=readSettingsForm();d.stages.splice(+t.dataset.stdel,1);state.draft=d;renderSettings();return}

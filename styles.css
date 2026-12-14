@@ -6,7 +6,7 @@
 :root{
   --bg:#f6f8f4; --surface:#ffffff; --fg:#17231d; --muted:#5d6b63; --line:#dde5dd;
   --accent:#1f7a52; --accent-soft:#e0f1e8; --accent-fg:#ffffff;
-  --crit:#c0392b; --crit-soft:#fbe3df; --warn:#a35f00; --warn-soft:#fff0d4;
+  --crit:#b5301f; --crit-soft:#fbe3df; --warn:#955500; --warn-soft:#fff0d4;
   --font-body:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --font-head:'Bricolage Grotesque','Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -18,7 +18,7 @@
   --accent:#4cc38a; --accent-soft:#17382a; --accent-fg:#06150d;
   --crit:#ff8a7a; --crit-soft:#3d1b17; --warn:#f0b04a; --warn-soft:#3a2c10; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body{background:var(--bg);color:var(--fg);font:.9375rem/1.5 var(--font-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 .wrap{max-width:980px;margin:0 auto}
 h1,h2,h3{font-family:var(--font-head);text-wrap:balance;margin:0}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding:14px 0 0;border-bottom:1px solid var(--line)}
@@ -285,3 +285,119 @@ html.ptr-on,html.ptr-on body{overscroll-behavior-y:contain}
 .ptr.busy .ptr-dot::after{animation:ptr-spin .8s linear infinite}
 @keyframes ptr-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.ptr.busy .ptr-dot::after{animation:none;border-top-color:var(--accent);border-right-color:var(--accent)}}
+
+/* =====================================================================
+   TEXT SIZE (Settings > Display). Standard is the normal look. Comfortable and Large print grow the text
+   and also make buttons, tabs and spacing roomier so nothing feels squeezed. Everything sized in rem follows.
+   ===================================================================== */
+html[data-size=comfy]{font-size:112.5%}
+html[data-size=large]{font-size:131.25%}
+html[data-size=comfy] body{line-height:1.55}
+html[data-size=large] body{line-height:1.6;font-weight:500}
+html[data-size=comfy] .btn,html[data-size=comfy] .btn.small,html[data-size=comfy] select{min-height:48px}
+html[data-size=large] .btn,html[data-size=large] .btn.small,html[data-size=large] select{min-height:56px}
+html[data-size=comfy] .btn,html[data-size=comfy] .btn.small{padding:10px 16px}
+html[data-size=large] .btn,html[data-size=large] .btn.small{padding:12px 20px}
+html[data-size=comfy] input,html[data-size=comfy] textarea,html[data-size=comfy] select{font-size:1rem;padding:11px 12px}
+html[data-size=large] input,html[data-size=large] textarea,html[data-size=large] select{font-size:1rem;padding:13px 14px}
+html[data-size=comfy] .helpbtn{width:46px;height:46px}
+html[data-size=large] .helpbtn{width:52px;height:52px}
+html[data-size=comfy] .item,html[data-size=large] .item{gap:14px}
+html[data-size=large] .acts{gap:10px}
+@media (max-width:640px){
+  html[data-size=comfy] nav button{min-height:62px;font-size:min(.8rem,3.5vw)}
+  html[data-size=large] nav button{min-height:70px;font-size:min(.85rem,3.7vw);font-weight:600}
+  html[data-size=comfy] nav .ic{width:25px;height:25px}
+  html[data-size=large] nav .ic{width:28px;height:28px}
+  html[data-size=comfy] body{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+  html[data-size=large] body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  html[data-size=comfy] .toast{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  html[data-size=large] .toast{bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+}
+
+/* HIGH CONTRAST (Settings > Display, or on by itself if the phone asks for it). Text, borders and the red and
+   amber alerts all reach at least 7:1 against their background. */
+:root[data-contrast=high]{
+  --bg:#ffffff; --surface:#ffffff; --fg:#000000; --muted:#262626; --line:#595959;
+  --accent:#005c33; --accent-soft:#d6f0e2; --accent-fg:#ffffff;
+  --crit:#9c0000; --crit-soft:#ffe4e0; --warn:#6b3d00; --warn-soft:#fff0cc}
+@media (prefers-color-scheme:dark){:root[data-contrast=high]:not([data-theme="light"]){
+  --bg:#000000; --surface:#0c0c0c; --fg:#ffffff; --muted:#e6e6e6; --line:#a6a6a6;
+  --accent:#7ff0b4; --accent-soft:#0f3d28; --accent-fg:#000000;
+  --crit:#ffb0a5; --crit-soft:#4a0f0a; --warn:#ffd27a; --warn-soft:#4a3000}}
+:root[data-contrast=high][data-theme="dark"]{
+  --bg:#000000; --surface:#0c0c0c; --fg:#ffffff; --muted:#e6e6e6; --line:#a6a6a6;
+  --accent:#7ff0b4; --accent-soft:#0f3d28; --accent-fg:#000000;
+  --crit:#ffb0a5; --crit-soft:#4a0f0a; --warn:#ffd27a; --warn-soft:#4a3000}
+html[data-contrast=high] .item,html[data-contrast=high] .panel,html[data-contrast=high] .stat,html[data-contrast=high] .banner,
+html[data-contrast=high] input,html[data-contrast=high] select,html[data-contrast=high] textarea,html[data-contrast=high] .btn.ghost,html[data-contrast=high] .helpbtn{border-width:2px}
+html[data-contrast=high] .btn.ghost,html[data-contrast=high] input,html[data-contrast=high] select,html[data-contrast=high] textarea,html[data-contrast=high] .helpbtn{border-color:var(--fg)}
+html[data-contrast=high] .item::before{width:9px}
+html[data-contrast=high] .note,html[data-contrast=high] .meta{color:var(--fg)}
+html[data-contrast=high] nav button[aria-selected="true"]{border-bottom-width:4px;border-top-width:4px;font-weight:800}
+html[data-contrast=high] :focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+html[data-contrast=high] a{text-decoration:underline}
+
+/* Overdue and due-today never rely on colour alone: the card also says so in words ("3 days late", "Due today"). */
+
+/* Settings > Display */
+.disp-h{font-size:1rem;margin:14px 0 8px}
+.disp-opts{display:grid;gap:8px}
+.disp-opts.row3{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.disp-opt{display:flex;align-items:baseline;gap:12px;text-align:left;background:var(--surface);color:var(--fg);border:2px solid var(--line);border-radius:10px;padding:10px 14px;font:600 1rem var(--font-body);cursor:pointer;min-height:48px}
+.disp-opt b{font:700 1.4em var(--font-head);min-width:2.2em}
+.disp-opt[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.disp-opts.row3 .disp-opt{justify-content:center;text-align:center}
+.pv-std{font-size:15px}.pv-comfy{font-size:18px}.pv-large{font-size:21px}
+label.check{display:flex;flex-direction:row;align-items:center;gap:12px;font-weight:600;font-size:.95rem;color:var(--fg);margin-top:14px}
+label.check input{flex:none;width:22px;height:22px;margin:0}
+.disp-check small{font-weight:400}
+
+/* =====================================================================
+   APP LOCK SCREEN AND PIN PAD
+   ===================================================================== */
+html[data-locked] .wrap,html[data-locked] #drawer,html[data-cover] .wrap,html[data-cover] #drawer{visibility:hidden}
+.lock{position:fixed;inset:0;z-index:1000;background:var(--bg);color:var(--fg);display:grid;place-items:center;overflow:auto;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.lock.comfort{z-index:900}
+.lock-card{width:min(100%,340px);display:grid;gap:14px;justify-items:center;text-align:center;outline:0;margin:auto}
+.lock-card .logo{justify-content:center}
+.lock-title{font-size:1.35rem;margin:6px 0 0}
+.lock-sub,.lock-text{margin:0;max-width:30em}
+.lock-text{font-size:1rem;line-height:1.5}
+.lock-dots{display:flex;gap:14px;min-height:20px;align-items:center}
+.lock-dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--fg);display:block}
+.lock-dots i.on{background:var(--fg)}
+.lock-msg{margin:0;min-height:2.8em;font-size:.95rem;color:var(--muted)}
+.lock-msg.bad{color:var(--crit);font-weight:700}
+.lock-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
+.lock-key{min-height:64px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 1.6rem var(--font-body);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.lock-key:active{background:var(--accent-soft)}
+.lock-key .ic{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lock-bio{color:var(--accent)}
+.lock-links{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.lock-link{background:none;border:0;color:var(--fg);text-decoration:underline;font:600 .95rem var(--font-body);min-height:44px;padding:0 6px;cursor:pointer}
+.lock-seg{display:flex;gap:8px;width:100%}.lock-seg .disp-opt{flex:1;justify-content:center;min-height:44px;padding:6px 10px}
+.lock-actions{display:grid;gap:10px;width:100%}
+.lock-check{text-align:left;margin-top:4px}
+.comfort-card .disp-opts{width:100%}
+html[data-size=comfy] .lock-key{min-height:70px}html[data-size=large] .lock-key{min-height:78px}
+@media (prefers-reduced-motion:no-preference){.lock-dots.bad{animation:lock-shake .3s}}
+@keyframes lock-shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media (max-height:640px){.lock-card{gap:8px}.lock-key{min-height:52px}.lock-title{font-size:1.15rem}}
+.brand-btns{display:flex;gap:8px;flex:none;align-items:center}
+.helpbtn .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lock-card .btn{width:100%}
+html[data-size=comfy] input[type=checkbox]{width:22px;height:22px}
+html[data-size=large] input[type=checkbox]{width:28px;height:28px}
+html[data-size=comfy] .checks label,html[data-size=large] .checks label{min-height:44px}
+html[data-size=comfy] .row>.u-flex-2-min-width-130px,html[data-size=large] .row>.u-flex-2-min-width-130px{flex:1 1 100%}
+
+/* The ? button asks before it starts the tour */
+.asktour{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.asktour-card{width:min(100%,360px);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.asktour-card h2{margin:0;font-size:1.2rem}
+.asktour-card p{margin:0}
+.asktour-actions{display:grid;gap:10px;margin-top:4px}
+@media (prefers-reduced-motion:no-preference){.asktour-card{animation:ask-in .18s ease-out}}
+@keyframes ask-in{from{opacity:0;transform:translateY(8px) scale(.98)}}

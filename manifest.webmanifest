@@ -1,66 +1,76 @@
 {
- "name": "BF Suma Team Hub",
- "short_name": "BF Suma Hub",
- "start_url": "./",
- "scope": "./",
- "display": "standalone",
- "background_color": "#f6f8f4",
- "theme_color": "#1f7a52",
- "icons": [
-  {
-   "src": "icon-192.png",
-   "sizes": "192x192",
-   "type": "image/png",
-   "purpose": "any"
+  "name": "BF Suma Team Hub",
+  "short_name": "BF Suma Hub",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f4",
+  "theme_color": "#1f7a52",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/bf-suma-team-hub",
+  "description": "Keep track of your BF Suma clients, health categories, follow-ups and social posts in one place. Your records stay on your device.",
+  "orientation": "any",
+  "categories": [
+    "business",
+    "productivity",
+    "health"
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
   },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
- ],
- "id": "/bf-suma-team-hub",
- "description": "Keep track of your BF Suma clients, health categories, follow-ups and social posts in one place. Your records stay on your device.",
- "orientation": "any",
- "categories": [
-  "business",
-  "productivity",
-  "health"
- ],
- "lang": "en",
- "dir": "ltr",
- "display_override": [
-  "standalone",
-  "minimal-ui"
- ],
- "launch_handler": {
-  "client_mode": [
-   "focus-existing",
-   "auto"
+  "prefer_related_applications": false,
+  "screenshots": [
+    {
+      "src": "screenshots/today-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Today screen with clients to follow up"
+    },
+    {
+      "src": "screenshots/today-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Today screen on a laptop"
+    }
+  ],
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "app.vercel.bf_suma_team_hub_app.twa"
+    },
+    {
+      "platform": "webapp",
+      "url": "https://bf-suma-team-hub-app.vercel.app/manifest.webmanifest"
+    }
   ]
- },
- "prefer_related_applications": false,
- "screenshots": [
-  {
-   "src": "screenshots/today-narrow.png",
-   "sizes": "390x844",
-   "type": "image/png",
-   "form_factor": "narrow",
-   "label": "Today screen with clients to follow up"
-  },
-  {
-   "src": "screenshots/today-wide.png",
-   "sizes": "1280x720",
-   "type": "image/png",
-   "form_factor": "wide",
-   "label": "Today screen on a laptop"
-  }
- ]
 }

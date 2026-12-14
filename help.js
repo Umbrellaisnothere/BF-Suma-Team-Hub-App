@@ -20,7 +20,7 @@ const TOUR=[
  {tab:'posts',target:'nav [data-tab=posts]',title:'Posts',text:'Log what you post on WhatsApp, Facebook, Instagram or TikTok. A few days later, record the likes, comments and leads it brought.'},
  {tab:'dash',target:'nav [data-tab=dash]',title:'Dashboard',text:'Totals and charts: who is overdue, which concerns come up most, and which posts bring you leads.'},
  {tab:'settings',target:'nav [data-tab=settings]',title:'Settings',text:'Rename your pipeline stages and choose how many days until each follow-up. Download a backup here too, so your records are safe if the phone is lost.'},
- {tab:'today',target:'#help-btn',title:'Forgot what something does?',text:'Press and hold any button for 1.5 seconds and a help card explains it. Try it on this ? button. Tap it once to replay this tour.'},
+ {tab:'today',target:'#help-btn',title:'Forgot what something does?',text:'Press and hold any button for 1.5 seconds and a help card explains it. Try it on this ? button. Tap it once and it asks if you would like the tour again.'},
  {tab:'clients',title:'You are ready',text:'Open the Clients tab and tap Add client to start. Your first follow-up date is set for you from the client’s stage.'}
 ];
 
@@ -32,7 +32,7 @@ const HELP={
  tab_posts:{title:'Posts',what:'A record of what you post on social media and how it performed.',how:'Log each post, then come back after 2 to 3 days and enter likes, comments and leads.'},
  tab_dash:{title:'Dashboard',what:'Totals and charts of your clients, their concerns and your posts.',how:'Use it weekly to see who needs attention and which posts bring leads.'},
  tab_settings:{title:'Settings',what:'Your pipeline stages, reorder reminder time, backup and help.',how:'Change a stage name or its follow-up days, then tap Save settings.'},
- help:{title:'Help and tour',what:'Opens the tour again.',how:'Tap once to replay the tour. Press and hold any other button to see what it does.'},
+ help:{title:'Help and tour',what:'Offers the tour.',how:'Tap once and it asks if you want the tour. Press and hold any other button to see what it does.'},
  status:{title:'Saved on this device',what:'Confirms your records were stored on this phone or computer. It fades away by itself and shows again after each save.',how:'If it turns red, download a backup from Settings right away.'},
  done:{title:'Done',what:'Marks this follow-up finished and sets the next follow-up date from the client’s stage.',how:'Tap it after you have messaged or called the client.'},
  tomorrow:{title:'Tomorrow',what:'Moves this follow-up to tomorrow.',how:'Use it when you could not reach the client today.'},
@@ -164,6 +164,30 @@ document.addEventListener('visibilitychange',cancelHold);
 document.addEventListener('click',e=>{if(Date.now()<suppressUntil&&suppressEl&&(suppressEl.contains(e.target)||e.target.contains(suppressEl))){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}},true);
 document.addEventListener('contextmenu',e=>{if(hold||(suppressEl&&Date.now()<suppressUntil+1000))e.preventDefault()});
 
+
+/* ---- the ? button: ask first, so the tour is never forced on anyone ---- */
+function askTour(){
+  if(document.getElementById('asktour'))return;
+  const opener=document.getElementById('help-btn');
+  const root=document.createElement('div');root.id='asktour';root.className='asktour';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','asktour-t');
+  const card=document.createElement('div');card.className='asktour-card';
+  const t=document.createElement('h2');t.id='asktour-t';t.textContent='Take the 1-minute tour?';
+  const p=document.createElement('p');p.className='note';p.textContent='It shows each tab and what the buttons do. You can also press and hold any button to see what it does.';
+  const go=document.createElement('button');go.type='button';go.className='btn';go.textContent='Start the tour';
+  const no=document.createElement('button');no.type='button';no.className='btn ghost';no.textContent='Not now';
+  function close(){document.removeEventListener('keydown',key,true);root.remove();if(opener)try{opener.focus()}catch(e){}}
+  function key(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
+    if(e.key==='Tab'){e.preventDefault();(document.activeElement===go?no:go).focus()}
+  }
+  go.addEventListener('click',()=>{close();startTour()});
+  no.addEventListener('click',close);
+  root.addEventListener('click',e=>{if(e.target===root)close()});
+  document.addEventListener('keydown',key,true);
+  const row=document.createElement('div');row.className='asktour-actions';row.appendChild(go);row.appendChild(no);
+  card.appendChild(t);card.appendChild(p);card.appendChild(row);root.appendChild(card);document.body.appendChild(root);go.focus();
+}
+
 /* ---- buttons inside the cards, keyboard ---- */
 document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-tour]');
@@ -176,7 +200,7 @@ document.addEventListener('click',e=>{
     else if(a==='replay'){closeCard();startTour()}
     return;
   }
-  if(e.target.closest&&e.target.closest('#help-btn')){const hb=document.getElementById('help-btn');if(hb)hb.classList.remove('hint');try{localStorage.setItem(HINT_KEY,'1')}catch(x){}if(!(ui&&!ui.card.hidden))startTour()}
+  if(e.target.closest&&e.target.closest('#help-btn')){const hb=document.getElementById('help-btn');if(hb)hb.classList.remove('hint');try{localStorage.setItem(HINT_KEY,'1')}catch(x){}if(!(ui&&!ui.card.hidden))askTour()}
   else if(e.target.closest&&e.target.closest('#tour-start,[data-tour-start]')){startTour()}
 });
 document.addEventListener('keydown',e=>{
@@ -202,6 +226,7 @@ function maybeAutoStart(){
   if(seen)return;
   if(!ok&&sessionStorage.getItem('bfsuma-tour-shown'))return;
   let n=0;tourTimer=setInterval(()=>{
+    if(document.documentElement.hasAttribute('data-comfort')||document.documentElement.hasAttribute('data-locked'))return;   /* wait for the text-size question and the lock screen */
     if(++n>240){clearInterval(tourTimer);return}   /* waits up to a minute for slow phones */
     if(typeof state==='undefined'||!state.loaded||!state.loaded.clients)return;
     clearInterval(tourTimer);
